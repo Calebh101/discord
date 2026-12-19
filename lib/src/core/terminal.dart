@@ -45,6 +45,11 @@ final class TerminalHandler {
     }
   }
 
+  void restoreTerminal() {
+    tryCatch(() => stdin.lineMode = true);
+    tryCatch(() => stdin.echoMode = true);
+  }
+
   Future<void> init() async {
     commands.addAll([
       TerminalCommand(Char.from("h"), "Get all terminal commands.", () async {
@@ -72,19 +77,16 @@ final class TerminalHandler {
     final List<StreamSubscription> subscriptions = [];
     bool closing = false;
 
-    void restoreTerminal() {
-      try {
-        stdin.echoMode = true;
-        stdin.lineMode = true;
-      } catch (_) {}
-    }
-
     close = ([int code = ExitCode.success]) async {
       if (closing) return;
       closing = true;
 
-      for (final plugin in bot.plugins) {
-        await plugin.onClose(bot, code);
+      try {
+        for (final plugin in bot.plugins) {
+          await plugin.onClose(bot, code);
+        }
+      } catch (e) {
+        Logger.warn("Close", "Unable to close plugins: $e");
       }
 
       try {
@@ -113,6 +115,7 @@ final class TerminalHandler {
     subscriptions.addAll([
       ProcessSignal.sigint.watch().listen(onSignal),
       if (!Platform.isWindows) ProcessSignal.sigterm.watch().listen(onSignal),
+      if (!Platform.isWindows) ProcessSignal.sighup.watch().listen(onSignal),
       stdin.listen((List<int> data) {
         if (isStdinLocked || data.isEmpty) return;
         for (final x in commands) {
@@ -127,14 +130,14 @@ final class TerminalHandler {
   static void claim() {
     Logger.paused = true;
     isStdinLocked = true;
-    stdin.echoMode = true;
     stdin.lineMode = true;
+    stdin.echoMode = true;
   }
 
   static void unclaim() {
     Logger.paused = false;
-    stdin.echoMode = false;
     stdin.lineMode = false;
+    stdin.echoMode = false;
     isStdinLocked = false;
   }
 

@@ -53,33 +53,36 @@ abstract class DiscordBot {
     await runZonedGuarded(() async {
       return await _start(devGuild: devGuild, clearCommands: clearCommands);
     }, (e, s) async {
-      Logger.error("Bot", "Critical error: $e\n\n$s");
-      final client = clients.allClients.firstOrNull;
+      try {
+        Logger.error("Bot", "Critical error: $e\n\n$s");
+        final client = clients.allClients.firstOrNull;
 
-      if (!alerted) {
-        if (client != null) {
-          alerted = true;
+        if (!alerted) {
+          if (client != null) {
+            alerted = true;
 
-          await alertOwners(client, store, .new(
-            color: Colors.red,
-            title: "Critical Error",
-            fields: [
-              .new(name: "Type", value: e.runtimeType.toDiscordCodeString(), isInline: true),
-              .new(name: "Time", value: DateTime.now().toUtc().toDiscordTimestamp(.shortDateTime), isInline: true),
-              .new(name: "Error", value: e.toString().maxLength(1018, ellipsis: true).toDiscordCodeBlock(), isInline: false),
-              .new(name: "Stack Trace", value: s.format().maxLength(1018, ellipsis: true).toDiscordCodeBlock(), isInline: false),
-            ],
-          ));
-        } else {
-          Logger.warn("Bot", "Unable to log error; no clients found.");
+            await alertOwners(client, store, .new(
+              color: Colors.red,
+              title: "Critical Error",
+              fields: [
+                .new(name: "Type", value: e.runtimeType.toDiscordCodeString(), isInline: true),
+                .new(name: "Time", value: DateTime.now().toUtc().toDiscordTimestamp(.shortDateTime), isInline: true),
+                .new(name: "Error", value: e.toString().maxLength(1018, ellipsis: true).toDiscordCodeBlock(), isInline: false),
+                .new(name: "Stack Trace", value: s.format().maxLength(1018, ellipsis: true).toDiscordCodeBlock(), isInline: false),
+              ],
+            ));
+          } else {
+            Logger.warn("Bot", "Unable to log error; no clients found.");
+          }
         }
-      }
 
-      for (final p in plugins) {
-        await p.onError(this, e, s);
+        for (final p in plugins) {
+          await p.onError(this, e, s);
+        }
+      } finally {
+        terminal.restoreTerminal();
+        await terminal.close(ExitCode.error);
       }
-
-      await terminal.close(ExitCode.error);
     });
   }
 

@@ -21,6 +21,7 @@ export 'src/util/alert.dart';
 export 'src/util/pagination.dart';
 export 'src/util/colors.dart';
 export 'src/util/misc.dart';
+export 'src/util/emoji.dart';
 
 export 'src/clients/store.dart';
 export 'src/clients/tokens.dart';
@@ -37,7 +38,7 @@ export 'src/autocomplete/base.dart';
 export 'src/autocomplete/extras.dart';
 
 export 'package:nyxx/nyxx.dart' hide Logger;
-export 'package:nyxx_extensions/nyxx_extensions.dart';
+export 'package:nyxx_extensions/nyxx_extensions.dart' hide getEmojiDefinitions;
 export 'package:localpkg/localpkg.dart';
 
 bool isStdinLocked = false;
