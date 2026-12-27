@@ -5,6 +5,11 @@ import 'package:discord/discord.dart';
 abstract class DiscordPlugin {
   DiscordPluginInfo get info;
 
+  /// This is used if a plugin wants to register other plugins with it.
+  ///
+  /// No stores can be guaranteed to be ready when this is ran.
+  List<DiscordPlugin> plugins(DiscordBot bot) => [];
+
   /// This is ran when it's time to register commands for the bot.
   ///
   /// Stores that will be ready at the time this is ran:
@@ -21,16 +26,6 @@ abstract class DiscordPlugin {
   /// - commands
   /// - clients
   List<DiscordConverter> converters(DiscordBot bot) => [];
-
-  /// This is ran when it's time to register multiplayer games for the bot.
-  ///
-  /// Stores that will be ready at the time this is ran:
-  /// - modlog
-  /// - permissions
-  /// - commands
-  /// - converters
-  /// - clients
-  List<MultiplayerGame> games(DiscordBot bot) => [];
 
   /// This is ran when it's time to register terminal commands for the terminal handler.
   ///

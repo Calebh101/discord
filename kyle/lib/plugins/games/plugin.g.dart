@@ -1,0 +1,166 @@
+// GENERATED CODE - DO NOT MODIFY BY HAND
+
+part of 'plugin.dart';
+
+// **************************************************************************
+// ParentSlashCommandGenerator
+// **************************************************************************
+
+extension on GamesCommand {
+  List<OptionData> commandOptions(BuildContext context) => [
+    () {
+      return OptionData(
+        name: "guess-the-number",
+        function: this.guesstheNumber,
+        builder: .subCommand(
+          name: "guess-the-number",
+          description: "Guess the number!",
+          options: [
+            () {
+              return CommandOptionBuilder(
+                type: .new(4),
+                name: "minimum",
+                description: "Minimum number to guess, inclusive.",
+                isRequired: true,
+                choices: null,
+                hasAutocomplete: false,
+                channelTypes: null,
+                minLength: null,
+                maxLength: null,
+                minValue: null,
+                maxValue: null,
+              );
+            }(),
+            () {
+              return CommandOptionBuilder(
+                type: .new(4),
+                name: "maximum",
+                description: "Maximum number to guess, inclusive.",
+                isRequired: true,
+                choices: null,
+                hasAutocomplete: false,
+                channelTypes: null,
+                minLength: null,
+                maxLength: null,
+                minValue: null,
+                maxValue: null,
+              );
+            }(),
+          ],
+          nameLocalizations: null,
+          descriptionLocalizations: null,
+        ),
+        autocomplete: null,
+        options: [
+          () {
+            return OptionData<int>(
+              name: "minimum",
+              builder: () {
+                return CommandOptionBuilder(
+                  type: .new(4),
+                  name: "minimum",
+                  description: "Minimum number to guess, inclusive.",
+                  isRequired: true,
+                  choices: null,
+                  hasAutocomplete: false,
+                  channelTypes: null,
+                  minLength: null,
+                  maxLength: null,
+                  minValue: null,
+                  maxValue: null,
+                );
+              }(),
+              autocomplete: null,
+              plugin: context.plugin,
+            );
+          }(),
+          () {
+            return OptionData<int>(
+              name: "maximum",
+              builder: () {
+                return CommandOptionBuilder(
+                  type: .new(4),
+                  name: "maximum",
+                  description: "Maximum number to guess, inclusive.",
+                  isRequired: true,
+                  choices: null,
+                  hasAutocomplete: false,
+                  channelTypes: null,
+                  minLength: null,
+                  maxLength: null,
+                  minValue: null,
+                  maxValue: null,
+                );
+              }(),
+              autocomplete: null,
+              plugin: context.plugin,
+            );
+          }(),
+        ],
+        requiredPerms: .parse(0),
+        needsGuild: false,
+        otherPerms: null,
+        plugin: context.plugin,
+      );
+    }(),
+    () {
+      return OptionData(
+        name: "blackjack",
+        function: this.blackjack,
+        builder: .subCommand(
+          name: "blackjack",
+          description: "Blackjack!",
+          options: [
+            () {
+              return CommandOptionBuilder(
+                type: .new(4),
+                name: "minimum",
+                description: "How many rounds to play!",
+                isRequired: true,
+                choices: null,
+                hasAutocomplete: false,
+                channelTypes: null,
+                minLength: null,
+                maxLength: null,
+                minValue: null,
+                maxValue: null,
+              );
+            }(),
+          ],
+          nameLocalizations: null,
+          descriptionLocalizations: null,
+        ),
+        autocomplete: null,
+        options: [
+          () {
+            return OptionData<int>(
+              name: "minimum",
+              builder: () {
+                return CommandOptionBuilder(
+                  type: .new(4),
+                  name: "minimum",
+                  description: "How many rounds to play!",
+                  isRequired: true,
+                  choices: null,
+                  hasAutocomplete: false,
+                  channelTypes: null,
+                  minLength: null,
+                  maxLength: null,
+                  minValue: null,
+                  maxValue: null,
+                );
+              }(),
+              autocomplete: null,
+              plugin: context.plugin,
+            );
+          }(),
+        ],
+        requiredPerms: .parse(0),
+        needsGuild: false,
+        otherPerms: null,
+        plugin: context.plugin,
+      );
+    }(),
+    ...subcommandGroups(context.bot).map((x) => x.build(context)),
+  ];
+}

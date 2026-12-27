@@ -25,7 +25,6 @@ abstract class DiscordBot {
   final clients = ClientStore<NyxxGateway>();
   final modlog = ModlogStore();
   final permissions = PermissionsStore();
-  final games = MultiplayerGameStore();
 
   new({this.dev = false}) {
     store = .new(dbFilePath);
@@ -36,10 +35,23 @@ abstract class DiscordBot {
 
   List<DiscordPlugin> get plugins => [];
 
+  @nonVirtual
+  List<DiscordPlugin> get allPlugins => expandPlugins(plugins);
+
+  @nonVirtual
+  List<DiscordPlugin> expandPlugins(List<DiscordPlugin> plugins) {
+    return plugins.map((x) {
+      return [
+        x,
+        ...expandPlugins(x.plugins(this)),
+      ];
+    }).flattenedToList;
+  }
+
   @mustCallSuper
   List<NyxxPlugin<NyxxGateway>> get nyxxPlugins => [
     RetryPlugin(),
-    ...plugins.map((x) => x.nyxxPlugins(this)).flattened,
+    ...allPlugins.map((x) => x.nyxxPlugins(this)).flattened,
   ];
 
   Future<NyxxGateway> onCreateClient(String token);
@@ -77,7 +89,7 @@ abstract class DiscordBot {
           }
         }
 
-        for (final p in plugins) {
+        for (final p in allPlugins) {
           await p.onError(this, e, s);
         }
       } finally {
@@ -92,9 +104,9 @@ abstract class DiscordBot {
     Logger.print("Bot", "Starting...");
     terminal = .new(this);
     await terminal.init();
-    Logger.print("Plugins", "Loading ${plugins.length} plugins...");
+    Logger.print("Plugins", "Loading ${allPlugins.length} plugins...");
 
-    for (final p in plugins) {
+    for (final p in allPlugins) {
       final id = p.info.id;
 
       terminal.commands.addAll(p.terminalCommands(this));
@@ -107,20 +119,15 @@ abstract class DiscordBot {
       await p.onLoad(this);
     }
 
-    for (final p in plugins) {
+    for (final p in allPlugins) {
       for (final c in p.converters(this)) {
         converters.register(p.info.id, c);
       }
     }
 
-    for (final p in plugins) {
+    for (final p in allPlugins) {
       final c = p.commands(this);
       addCommands(p.info.id, c);
-    }
-
-    for (final p in plugins) {
-      final all = p.games(this);
-      games.addAll(all);
     }
 
     await onAboutToLoad();
@@ -201,8 +208,8 @@ abstract class DiscordBot {
       commands.listen(client, this);
     }
 
-    Logger.print("Bot", "Ready with ${clients.count} clients and ${plugins.length} plugins!");
-    for (final p in plugins) p.onReady(this);
+    Logger.print("Bot", "Ready with ${clients.count} clients and ${allPlugins.length} plugins!");
+    for (final p in allPlugins) p.onReady(this);
     await onReady();
   }
 
