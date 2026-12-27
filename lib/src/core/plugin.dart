@@ -22,6 +22,16 @@ abstract class DiscordPlugin {
   /// - clients
   List<DiscordConverter> converters(DiscordBot bot) => [];
 
+  /// This is ran when it's time to register multiplayer games for the bot.
+  ///
+  /// Stores that will be ready at the time this is ran:
+  /// - modlog
+  /// - permissions
+  /// - commands
+  /// - converters
+  /// - clients
+  List<MultiplayerGame> games(DiscordBot bot) => [];
+
   /// This is ran when it's time to register terminal commands for the terminal handler.
   ///
   /// No stores can be guaranteed to be ready when this is ran.

@@ -104,8 +104,7 @@ final class TerminalHandler {
       exit(code);
     };
 
-    stdin.echoMode = false;
-    stdin.lineMode = false;
+    unclaim();
 
     void onSignal(ProcessSignal signal) {
       Logger.print("Close", "Received ${signal.name}, closing...");

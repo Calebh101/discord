@@ -25,6 +25,7 @@ abstract class DiscordBot {
   final clients = ClientStore<NyxxGateway>();
   final modlog = ModlogStore();
   final permissions = PermissionsStore();
+  final games = MultiplayerGameStore();
 
   new({this.dev = false}) {
     store = .new(dbFilePath);
@@ -115,6 +116,11 @@ abstract class DiscordBot {
     for (final p in plugins) {
       final c = p.commands(this);
       addCommands(p.info.id, c);
+    }
+
+    for (final p in plugins) {
+      final all = p.games(this);
+      games.addAll(all);
     }
 
     await onAboutToLoad();

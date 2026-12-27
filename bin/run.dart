@@ -25,7 +25,10 @@ Future<void> main(List<String> arguments) async {
 
     // This waits for the process to stop.
     final code = await process.exitCode;
-    Logger.print("Runner", "Process exited with exit code $code.");
+    Logger.print("Runner", "Process exited with exit code $code. Terminal settings: line=${stdin.lineMode}, echo=${stdin.echoMode}");
+
+    stdin.lineMode == true;
+    stdin.echoMode == true;
 
     switch (code) {
       case ExitCode.success:

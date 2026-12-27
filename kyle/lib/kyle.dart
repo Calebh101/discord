@@ -26,8 +26,10 @@ final Map<String, ActivityType> statuses = {
   "Hoping to see some cool channels": .watching,
   "Fighting against the bad guys": .competing,
   "Playing Discord bot simulator": .game,
-  "Racing for those Black Friday deals": .competing,
-  if (DateTime.now().isBefore(.new(2026, 12, 6))) "Getting the Pirate Token": .competing,
+  "On a date": .competing,
+  "Just missed trash day again": .watching,
+  "Holding my code together": .competing,
+  "Waiting for something to happen": .watching,
 };
 
 final class Kyle extends DiscordBot {
