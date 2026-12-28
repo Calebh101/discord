@@ -46,6 +46,22 @@ extension on GamesCommand {
                 maxValue: null,
               );
             }(),
+            () {
+              return CommandOptionBuilder(
+                type: .new(5),
+                name: "private",
+                description:
+                    "Whether this game should not be shown in autocomplete.",
+                isRequired: false,
+                choices: null,
+                hasAutocomplete: false,
+                channelTypes: null,
+                minLength: null,
+                maxLength: null,
+                minValue: null,
+                maxValue: null,
+              );
+            }(),
           ],
           nameLocalizations: null,
           descriptionLocalizations: null,
@@ -96,51 +112,16 @@ extension on GamesCommand {
               plugin: context.plugin,
             );
           }(),
-        ],
-        requiredPerms: .parse(0),
-        needsGuild: false,
-        otherPerms: null,
-        plugin: context.plugin,
-      );
-    }(),
-    () {
-      return OptionData(
-        name: "blackjack",
-        function: this.blackjack,
-        builder: .subCommand(
-          name: "blackjack",
-          description: "Blackjack!",
-          options: [
-            () {
-              return CommandOptionBuilder(
-                type: .new(4),
-                name: "minimum",
-                description: "How many rounds to play!",
-                isRequired: true,
-                choices: null,
-                hasAutocomplete: false,
-                channelTypes: null,
-                minLength: null,
-                maxLength: null,
-                minValue: null,
-                maxValue: null,
-              );
-            }(),
-          ],
-          nameLocalizations: null,
-          descriptionLocalizations: null,
-        ),
-        autocomplete: null,
-        options: [
           () {
-            return OptionData<int>(
-              name: "minimum",
+            return OptionData<bool>(
+              name: "private",
               builder: () {
                 return CommandOptionBuilder(
-                  type: .new(4),
-                  name: "minimum",
-                  description: "How many rounds to play!",
-                  isRequired: true,
+                  type: .new(5),
+                  name: "private",
+                  description:
+                      "Whether this game should not be shown in autocomplete.",
+                  isRequired: false,
                   choices: null,
                   hasAutocomplete: false,
                   channelTypes: null,

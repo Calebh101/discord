@@ -34,9 +34,11 @@ export 'src/commands/errors.dart';
 export 'src/commands/data.dart';
 export 'src/commands/converter.dart';
 
-export 'src/multiplayer_games/game.dart';
+export 'src/multiplayer_games/multiplayer_game.dart';
 export 'src/multiplayer_games/manager.dart';
 export 'src/multiplayer_games/errors.dart';
+export 'src/multiplayer_games/names.dart';
+export 'src/multiplayer_games/cards.dart';
 
 export 'src/autocomplete/base.dart';
 export 'src/autocomplete/extras.dart';

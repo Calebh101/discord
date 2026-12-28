@@ -25,6 +25,7 @@ abstract class DiscordBot {
   final clients = ClientStore<NyxxGateway>();
   final modlog = ModlogStore();
   final permissions = PermissionsStore();
+  final games = MultiplayerGameRegistry();
 
   new({this.dev = false}) {
     store = .new(dbFilePath);

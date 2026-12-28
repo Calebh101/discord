@@ -38,15 +38,17 @@ final class GamesCommand extends TopLevelParentCommand {
     DiscordContext context,
     @IntOption("minimum", "Minimum number to guess, inclusive.") int min,
     @IntOption("maximum", "Maximum number to guess, inclusive.") int max,
+    @BoolOption("private", "Whether this game should not be shown in autocomplete.") bool? private,
   ) async {
-    MultiplayerGameManager(bot: context.bot, game: GuessTheNumberGame(min: min, max: max)).start(context);
+    MultiplayerGameManager(bot: context.bot, game: GuessTheNumberGame(min: min, max: max), private: private ?? false).create(context);
   }
 
   @Subcommand("blackjack", "Blackjack!")
   void blackjack(
     DiscordContext context,
-    @IntOption("minimum", "How many rounds to play!") int rounds,
+    @IntOption("rounds", "How many rounds to play!", minValue: 1, maxValue: 20) int rounds,
+    @BoolOption("private", "Whether this game should not be shown in autocomplete.") bool? private,
   ) async {
-    MultiplayerGameManager(bot: context.bot, game: BlackjackGame(rounds: rounds)).start(context);
+    MultiplayerGameManager(bot: context.bot, game: BlackjackGame(rounds: rounds), private: private ?? false).create(context);
   }
 }

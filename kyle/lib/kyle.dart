@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:discord/discord.dart';
 import 'package:discord/plugins.dart';
+import 'package:kyle/plugins/games/plugin.dart';
 import 'package:kyle/plugins/jarvis/jarvis.dart';
 import 'package:kyle/plugins/math/math.dart';
 import 'package:kyle/plugins/memberrole/memberrole.dart';
@@ -56,6 +57,7 @@ final class Kyle extends DiscordBot {
     MathPlugin(),
     JarvisPlugin(),
     MrBeastPlugin(),
+    KyleGamesPlugin(),
   ];
 
   @override
