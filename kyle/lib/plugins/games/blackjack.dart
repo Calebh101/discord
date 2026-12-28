@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'dart:math';
 
+import 'package:collection/collection.dart';
 import 'package:discord/discord.dart';
 
 enum BotPersonality {
@@ -252,7 +253,53 @@ final class BlackjackGame({
         }
       }
 
-      // TODO: Dealer logic
+      final scoresField = EmbedFieldBuilder(name: "Scores", value: "## Round $round/$rounds Scores\n\n${roundScores.mapTo((player, score) {
+        return "- *${player.name}*: **${score ?? "Busted"}**";
+      })}", isInline: false);
+
+      final hand = [nextCard()];
+
+      EmbedBuilder buildDealerEmbed() {
+        final scores = getAllScores(cards: hand);
+
+        return .new(
+          color: Colors.blue,
+          description: "# It's the dealer's turn!\n\nCards: **${hand.map((x) => x.symbol).join(", ")}**\nPossible scores: **${scores.join(", ")}**",
+        );
+      }
+
+      EmbedFieldBuilder buildDealerField() {
+        final scores = getAllScores(cards: hand);
+
+        return .new(name: "Turn", value: "# It's the dealer's turn!\n\nCards: **${hand.map((x) => x.symbol).join(", ")}**\nPossible scores: **${scores.join(", ")}**", isInline: false);
+      }
+
+      final messages = await tryMessageAllPlayers(
+        (player) => .new(
+          embeds: [
+            buildDealerEmbed(),
+          ],
+        ),
+      );
+
+      await updatePublicMessage([buildDealerField(), scoresField]);
+      if (messages == null) return;
+
+      Future<void> updateMessages() async {
+        for (final message in messages) {
+          try {
+            await message?.edit(.new(
+              embeds: [
+                buildDealerEmbed(),
+              ],
+            ));
+          } catch (_) {}
+        }
+      }
+
+      while (true) {
+        // TODO: Dealer hit/pass logic
+      }
     }
   }
 
@@ -287,6 +334,12 @@ final class BlackjackGame({
 
     recurse(0, 0);
     return results.where((x) => includeOver || x <= 21).toList()..sort((a, b) => b.compareTo(a));
+  }
+
+  bool isSoft17(List<Card> cards) {
+    if (cards.none((x) => x.number == 1)) return false;
+    final scores = getAllScores(cards: cards, includeOver: true);
+    return scores.contains(17) && scores.any((s) => s < 17);
   }
 
   @override
