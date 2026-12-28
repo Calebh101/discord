@@ -73,6 +73,7 @@ final class GuessTheNumberGame({
 
         if (m == null) continue;
         if (stopped) return;
+
         int? guess;
 
         try {

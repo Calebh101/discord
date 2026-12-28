@@ -36,4 +36,9 @@ class Card({
   required final int number,
   required final String symbol,
   required final int suit,
-});
+}) {
+  @override
+  bool operator ==(Object other) {
+    return other is Card && other.number == number && other.suit == suit;
+  }
+}
