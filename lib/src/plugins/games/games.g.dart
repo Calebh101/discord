@@ -451,6 +451,101 @@ extension on MultiplayerGameCommands {
         plugin: context.plugin,
       );
     }(),
+    () {
+      return OptionData(
+        name: "kick",
+        function: this.kick,
+        builder: .subCommand(
+          name: "kick",
+          description: "Force-remove a player from a game...",
+          options: [
+            () {
+              return CommandOptionBuilder(
+                type: .new(3),
+                name: "game",
+                description: "The game to remove a bot from.",
+                isRequired: true,
+                choices: null,
+                hasAutocomplete: true,
+                channelTypes: null,
+                minLength: null,
+                maxLength: null,
+                minValue: null,
+                maxValue: null,
+              );
+            }(),
+            () {
+              return CommandOptionBuilder(
+                type: .new(3),
+                name: "id",
+                description: "User ID of the player.",
+                isRequired: true,
+                choices: null,
+                hasAutocomplete: false,
+                channelTypes: null,
+                minLength: null,
+                maxLength: null,
+                minValue: null,
+                maxValue: null,
+              );
+            }(),
+          ],
+          nameLocalizations: null,
+          descriptionLocalizations: null,
+        ),
+        autocomplete: null,
+        options: [
+          () {
+            return OptionData<MultiplayerGameManager<MultiplayerGame>>(
+              name: "game",
+              builder: () {
+                return CommandOptionBuilder(
+                  type: .new(3),
+                  name: "game",
+                  description: "The game to remove a bot from.",
+                  isRequired: true,
+                  choices: null,
+                  hasAutocomplete: true,
+                  channelTypes: null,
+                  minLength: null,
+                  maxLength: null,
+                  minValue: null,
+                  maxValue: null,
+                );
+              }(),
+              autocomplete: () => MultiplayerGameAutocomplete(),
+              plugin: context.plugin,
+            );
+          }(),
+          () {
+            return OptionData<String>(
+              name: "id",
+              builder: () {
+                return CommandOptionBuilder(
+                  type: .new(3),
+                  name: "id",
+                  description: "User ID of the player.",
+                  isRequired: true,
+                  choices: null,
+                  hasAutocomplete: false,
+                  channelTypes: null,
+                  minLength: null,
+                  maxLength: null,
+                  minValue: null,
+                  maxValue: null,
+                );
+              }(),
+              autocomplete: null,
+              plugin: context.plugin,
+            );
+          }(),
+        ],
+        requiredPerms: .parse(0),
+        needsGuild: false,
+        otherPerms: null,
+        plugin: context.plugin,
+      );
+    }(),
     ...subcommandGroups(context.bot).map((x) => x.build(context)),
   ];
 }

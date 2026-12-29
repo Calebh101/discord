@@ -373,6 +373,38 @@ final class MultiplayerGameCommands extends TopLevelParentCommand {
       content: "**${bot.name}** has left the game.",
     ));
   }
+
+  @Subcommand("kick", "Force-remove a player from a game...")
+  void kick(
+    DiscordContext context,
+    @StringOption("game", "The game to remove a bot from.", autocomplete: Autocomplete<MultiplayerGameAutocomplete>()) MultiplayerGameManager manager,
+    @StringOption("id", "User ID of the player.") String id,
+  ) async {
+    final game = manager.game;
+    final owner = manager.owner;
+
+    if (context.userId != owner.id) {
+      return await context.respond(.new(
+        content: "You're not the owner of this game!",
+      ));
+    }
+
+    id = id.toLowerCase();
+    final player = game.players.whereType<GameRealPlayer>().firstWhereOrNull((x) => x.id == id || x.name.toLowerCase() == id);
+
+    if (player == null) {
+      return await context.respond(.new(
+        content: "This player isn't in the game!",
+      ));
+    }
+
+    await context.acknowledge();
+    await game.onPlayerLeaveUnexpected(player, PlayerKickException(player.user));
+
+    await context.respond(.new(
+      content: "Kicked player *${player.name}*.",
+    ));
+  }
 }
 
 final class MultiplayerGameAutocomplete extends AutocompleteHandler<String> {
