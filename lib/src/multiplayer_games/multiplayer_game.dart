@@ -63,11 +63,16 @@ abstract class MultiplayerGame {
     stopped = true;
   }
 
+  void onGameStart(GameContext context);
+
+  @mustCallSuper
+  Future<void> gameEnded() async {
+    stopped = true;
+  }
+
   GameRealPlayer? getPlayerById(Snowflake id) {
     return players.firstWhereOrNull((x) => x is GameRealPlayer && x.id == id.toString()) as GameRealPlayer?;
   }
-
-  void onGameStart(GameContext context);
 
   Future<Message?> tryMessagePlayer(GameRealPlayer player, MessageBuilder builder) async {
     if (stopped) return null;

@@ -146,6 +146,7 @@ final class GuessTheNumberGame({
           ),
         );
 
+        gameEnded();
         return;
       }
 
