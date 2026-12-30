@@ -1,7 +1,7 @@
 import 'package:discord/discord.dart';
 
 // Auto-generated, do not edit!
-// Last updated: 2026-12-29T00:17:25.932234
+// Last updated: 2026-12-30T15:08:53.647108
 
 const auditLogEvents = {
   "GuildUpdate": 1,

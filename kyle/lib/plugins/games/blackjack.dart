@@ -73,7 +73,8 @@ final class BlackjackGame({
         return card;
       }
 
-      for (final player in players.toList()) {
+      for (final player in players.shuffled()) {
+        if (!players.contains(player)) continue;
         final List<Card> cards = [nextCard()];
         bool? hit;
 
@@ -212,8 +213,8 @@ final class BlackjackGame({
                     return .new(
                       embeds: [
                         .new(
-                          color: Colors.green,
-                          description: "# *${player.name}* got a blackjack!",
+                          color: Colors.blue,
+                          description: "# *${player.name}* stayed.",
                         ),
                       ],
                     );
@@ -222,7 +223,7 @@ final class BlackjackGame({
                 );
 
                 await updatePublicMessage([
-                  .new(name: "Turn", value: "*${player.name}* got a blackjack!", isInline: false),
+                  .new(name: "Turn", value: "*${player.name}* stayed.", isInline: false),
                 ]);
 
                 await Future.delayed(.new(seconds: 2));
@@ -324,30 +325,6 @@ final class BlackjackGame({
                 await Future.delayed(.new(seconds: 2));
                 if (shouldHalt) return;
                 break;
-              } else if (possibleScores.contains(21)) {
-                roundScores[player] = 21;
-
-                await tryMessageAllPlayers(
-                  (_) {
-                    return .new(
-                      embeds: [
-                        .new(
-                          color: Colors.green,
-                          description: "# *${player.name}* got a blackjack!",
-                        ),
-                      ],
-                    );
-                  },
-                  except: [player],
-                );
-
-                await updatePublicMessage([
-                  .new(name: "Turn", value: "*${player.name}* got a blackjack!", isInline: false),
-                ]);
-
-                await Future.delayed(.new(seconds: 2));
-                if (shouldHalt) return;
-                break;
               }
             } else {
               roundScores[player] = possibleScores.first;
@@ -370,6 +347,8 @@ final class BlackjackGame({
                 .new(name: "Turn", value: "*${player.name}* stayed.", isInline: false),
               ]);
 
+              if (possibleScores.contains(21)) {}
+
               await Future.delayed(.new(seconds: 2));
               if (shouldHalt) return;
               break;
@@ -381,6 +360,22 @@ final class BlackjackGame({
       if (shouldHalt) return;
       final hand = [nextCard()];
       int? dealerScore;
+      await Future.delayed(.new(seconds: 2));
+
+      await tryMessageAllPlayers(
+        (player) => .new(
+          embeds: [
+            .new(
+              color: Colors.blue,
+              description: "## Round $round/$rounds Scores\n\n${roundScores.mapTo((player, score) {
+                return "- *${player.name}*: **${score ?? "Busted"}**";
+              }).join("\n")}",
+            ),
+          ],
+        ),
+      );
+
+      if (shouldHalt) return;
 
       while (true) {
         await Future.delayed(.new(seconds: 2));
@@ -415,7 +410,7 @@ final class BlackjackGame({
                 embeds: [
                   .new(
                     color: Colors.blue,
-                    description: "The dealer will stay with **${scores.first}**.",
+                    description: "# The dealer will stay with ${scores.first}.",
                   ),
                 ],
               );
@@ -450,7 +445,7 @@ final class BlackjackGame({
                   embeds: [
                     .new(
                       color: Colors.red,
-                      description: "**The dealer got a ${hand.last.symbol} and busted!**",
+                      description: "# The dealer got a ${hand.last.symbol} and busted!",
                     ),
                   ],
                 );
@@ -466,7 +461,7 @@ final class BlackjackGame({
                   embeds: [
                     .new(
                       color: Colors.green,
-                      description: "**The dealer got a blackjack!**",
+                      description: "# The dealer got a blackjack!",
                     ),
                   ],
                 );
@@ -480,6 +475,7 @@ final class BlackjackGame({
         }
       }
 
+      await Future.delayed(.new(seconds: 2));
       if (shouldHalt) return;
       final List<GamePlayer> winners = [];
 
@@ -520,7 +516,7 @@ final class BlackjackGame({
           embeds: [
             .new(
               color: Colors.blue,
-              description: "## Round $round/$rounds Scores\n\n$roundScoresText\n\n$winnersText\n\n## Total Scores\n\n$totalScoresText",
+              description: "## Round $round/$rounds Scores\n\n$roundScoresText\n\n## Round Winners\n$winnersText\n\n## Total Scores\n\n$totalScoresText",
             ),
           ],
         ),
@@ -565,6 +561,7 @@ final class BlackjackGame({
             color: Colors.green,
             description: """
 # The game is over!
+Thanks for playing!
 
 ## Total Scores
 $totalScoresText

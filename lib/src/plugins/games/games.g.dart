@@ -55,7 +55,7 @@ extension on MultiplayerGameCommands {
                   maxValue: null,
                 );
               }(),
-              autocomplete: () => MultiplayerGameAutocomplete(),
+              autocomplete: () => MyMultiplayerGamesAutocomplete(),
               plugin: context.plugin,
             );
           }(),
@@ -113,7 +113,7 @@ extension on MultiplayerGameCommands {
                   maxValue: null,
                 );
               }(),
-              autocomplete: () => MultiplayerGameAutocomplete(),
+              autocomplete: () => MyMultiplayerGamesAutocomplete(),
               plugin: context.plugin,
             );
           }(),
@@ -171,7 +171,7 @@ extension on MultiplayerGameCommands {
                   maxValue: null,
                 );
               }(),
-              autocomplete: () => MultiplayerGameAutocomplete(),
+              autocomplete: () => MyMultiplayerGamesAutocomplete(),
               plugin: context.plugin,
             );
           }(),
@@ -229,7 +229,7 @@ extension on MultiplayerGameCommands {
                   maxValue: null,
                 );
               }(),
-              autocomplete: () => MultiplayerGameAutocomplete(),
+              autocomplete: () => PublicMultiplayerGamesAutocomplete(),
               plugin: context.plugin,
             );
           }(),
@@ -287,7 +287,7 @@ extension on MultiplayerGameCommands {
                   maxValue: null,
                 );
               }(),
-              autocomplete: () => MultiplayerGameAutocomplete(),
+              autocomplete: () => CurrentMultiplayerGameAutocomplete(),
               plugin: context.plugin,
             );
           }(),
@@ -321,6 +321,21 @@ extension on MultiplayerGameCommands {
                 maxValue: null,
               );
             }(),
+            () {
+              return CommandOptionBuilder(
+                type: .new(4),
+                name: "amount",
+                description: "The amount of bots to add.",
+                isRequired: false,
+                choices: null,
+                hasAutocomplete: false,
+                channelTypes: null,
+                minLength: null,
+                maxLength: null,
+                minValue: 1,
+                maxValue: 20,
+              );
+            }(),
           ],
           nameLocalizations: null,
           descriptionLocalizations: null,
@@ -345,7 +360,29 @@ extension on MultiplayerGameCommands {
                   maxValue: null,
                 );
               }(),
-              autocomplete: () => MultiplayerGameAutocomplete(),
+              autocomplete: () => MyMultiplayerGamesAutocomplete(),
+              plugin: context.plugin,
+            );
+          }(),
+          () {
+            return OptionData<int>(
+              name: "amount",
+              builder: () {
+                return CommandOptionBuilder(
+                  type: .new(4),
+                  name: "amount",
+                  description: "The amount of bots to add.",
+                  isRequired: false,
+                  choices: null,
+                  hasAutocomplete: false,
+                  channelTypes: null,
+                  minLength: null,
+                  maxLength: null,
+                  minValue: 1,
+                  maxValue: 20,
+                );
+              }(),
+              autocomplete: null,
               plugin: context.plugin,
             );
           }(),
@@ -418,7 +455,7 @@ extension on MultiplayerGameCommands {
                   maxValue: null,
                 );
               }(),
-              autocomplete: () => MultiplayerGameAutocomplete(),
+              autocomplete: () => MyMultiplayerGamesAutocomplete(),
               plugin: context.plugin,
             );
           }(),
@@ -513,7 +550,7 @@ extension on MultiplayerGameCommands {
                   maxValue: null,
                 );
               }(),
-              autocomplete: () => MultiplayerGameAutocomplete(),
+              autocomplete: () => MyMultiplayerGamesAutocomplete(),
               plugin: context.plugin,
             );
           }(),
