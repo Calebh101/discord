@@ -11,7 +11,7 @@ final class GuessTheNumberGame({
   MultiplayerGameInfo get info => .new(id: "gtn", name: "Guess the Number", description: "Guess the number! Each player takes turns to guess the number, and the game will tell you if the number is higher or lower than the guess.", minPlayers: 1, allowBots: true);
 
   @override
-  void onGameStart(GameContext context) async {
+  Future<void> onGameStart(GameContext context) async {
     final List<Guess> guesses = [];
     final actual = Random.secure().nextInt(max + 1 - min) + min;
     int i = Random().nextInt(players.length);
@@ -41,8 +41,13 @@ final class GuessTheNumberGame({
     }
 
     while (true) {
-      if (stopped) return;
-      final player = players[i];
+      if (shouldHalt) return;
+      final player = players.elementAtOrNull(i);
+
+      if (player == null) {
+        i = 0;
+        continue;
+      }
 
       await tryMessageAllPlayers(
         (x) => .new(
@@ -72,7 +77,7 @@ final class GuessTheNumberGame({
         );
 
         if (m == null) continue;
-        if (stopped) return;
+        if (shouldHalt) return;
 
         int? guess;
 
@@ -113,7 +118,7 @@ final class GuessTheNumberGame({
           }().timeout(.new(minutes: 1));
         } on TimeoutException catch (_) {}
 
-        if (stopped) return;
+        if (shouldHalt) return;
 
         if (guess == null) {
           await onPlayerLeaveUnexpected(player, PlayerTimeoutException(player.user));
@@ -130,7 +135,7 @@ final class GuessTheNumberGame({
         guesses.add(.new(playerName: player.name, higher: actual > guess, number: guess));
       }
 
-      if (stopped) return;
+      if (shouldHalt) return;
       final guess = guesses.last;
 
       if (guess.number == actual) {
@@ -166,7 +171,7 @@ final class GuessTheNumberGame({
       i++;
 
       if (i >= players.length) i = 0;
-      if (stopped) return;
+      if (shouldHalt) return;
     }
   }
 

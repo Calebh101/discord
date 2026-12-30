@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:discord/discord.dart';
 import 'package:discord/plugins.dart';
 import 'package:kyle/plugins/games/blackjack.dart';
@@ -21,6 +23,11 @@ final class KyleGamesPlugin extends DiscordPlugin {
     return [
       GamesCommand(),
     ];
+  }
+
+  @override
+  FutureOr<void> onClose(DiscordBot bot, int code) async {
+    await bot.games.closeAllGames();
   }
 }
 

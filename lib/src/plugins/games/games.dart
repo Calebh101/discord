@@ -56,15 +56,15 @@ final class MultiplayerGameCommands extends TopLevelParentCommand {
 
     game.started = true;
 
+    await context.respond(.new(
+      content: "Game started!",
+    ));
+
     game.onGameStart(.new(
       bot: context.bot,
       client: context.client,
       manager: manager,
       publicChannel: context.channel,
-    ));
-
-    await context.respond(.new(
-      content: "Game started!",
     ));
   }
 
@@ -97,8 +97,6 @@ final class MultiplayerGameCommands extends TopLevelParentCommand {
 
     await context.acknowledge();
     await game.onGameStop();
-
-    context.bot.games.games.remove(code);
 
     await context.respond(.new(
       content: "Game stopped.",
@@ -135,8 +133,6 @@ final class MultiplayerGameCommands extends TopLevelParentCommand {
     await context.acknowledge();
     await game.onGameForceStop();
 
-    context.bot.games.games.remove(code);
-
     await context.respond(.new(
       content: "Game force-stopped.",
     ));
@@ -147,7 +143,7 @@ final class MultiplayerGameCommands extends TopLevelParentCommand {
     DiscordContext context,
     @StringOption("game", "The game to join.", autocomplete: Autocomplete<MultiplayerGameAutocomplete>()) MultiplayerGameManager manager,
   ) async {
-    if (context.bot.games.games.values.any((x) => x.game.hasPlayer(context.userId))) {
+    if (context.bot.games.allGames.any((x) => x.game.hasPlayer(context.userId))) {
       return context.respond(.new(
         content: "You're already in a game! You can't make another one...",
       ));
@@ -399,7 +395,12 @@ final class MultiplayerGameCommands extends TopLevelParentCommand {
     }
 
     await context.acknowledge();
-    await game.onPlayerLeaveUnexpected(player, PlayerKickException(player.user));
+
+    if (game.started) {
+      await game.onPlayerLeaveUnexpected(player, PlayerKickException(player.user));
+    } else {
+      await game.onPlayerLeave(player, kicked: true);
+    }
 
     await context.respond(.new(
       content: "Kicked player *${player.name}*.",
@@ -412,7 +413,7 @@ final class MultiplayerGameAutocomplete extends AutocompleteHandler<String> {
   FutureOr<List<CommandOptionChoiceBuilder<String>>?> handle(AutocompleteContext<String> context) {
     final value = context.value.trim().toLowerCase();
 
-    return context.bot.games.games.entriesAsRecords.where((x) {
+    return context.bot.games.registry.entriesAsRecords.where((x) {
       return !x.$3.private && (value.isEmpty || x.$2.toLowerCase().contains(value));
     }).mapToList((x) {
       final (_, code, manager) = x;

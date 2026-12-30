@@ -1,10 +1,20 @@
 import 'package:discord/discord.dart';
 
 final class MultiplayerGameRegistry {
-  final Map<String, MultiplayerGameManager> games = {};
+  final Map<String, MultiplayerGameManager> registry = {};
+
+  Iterable<MultiplayerGameManager> get allGames => registry.values.where((x) => !x.game.stopped);
 
   MultiplayerGameManager? lookup(String code) {
-    return games[code];
+    registry.removeWhere((_, manager) {
+      return manager.game.stopped;
+    });
+
+    return registry[code];
+  }
+
+  MultiplayerGameManager? removeGame(String code) {
+    return registry.remove(code);
   }
 
   String generateCode({int length = 4, String selection = "abcdefghijklmnopqrstuvwxyz"}) {
@@ -16,9 +26,9 @@ final class MultiplayerGameRegistry {
     int i = 0;
     String code = generateCode();
 
-    while (games.containsKey(code)) {
+    while (registry.containsKey(code)) {
       if (i > 100) {
-        Logger.error("newCode", "After $i tries, couldn't come up with code. Last try: '$code', all current: ${games.keys.map((x) => "'$x'").join(", ")}");
+        Logger.error("newCode", "After $i tries, couldn't come up with code. Last try: '$code', all current: ${registry.keys.map((x) => "'$x'").join(", ")}");
         return null;
       }
 
@@ -27,6 +37,18 @@ final class MultiplayerGameRegistry {
     }
 
     return code;
+  }
+
+  Future<void> closeAllGames() async {
+    int count = 0;
+
+    for (final manager in registry.values) {
+      if (manager.game.stopped || !manager.game.started) continue;
+      count++;
+      await manager.game.onGameForceStop();
+    }
+
+    Logger.print("Games", "Stopped $count/${registry.length} games...");
   }
 }
 
@@ -41,7 +63,7 @@ final class MultiplayerGameManager<T extends MultiplayerGame> {
   new({required this.bot, required this.game, required this.private});
 
   Future<void> create(DiscordContext context) async {
-    if (context.bot.games.games.values.any((x) => x.game.hasPlayer(context.userId))) {
+    if (context.bot.games.registry.values.any((x) => x.game.hasPlayer(context.userId))) {
       return context.respond(.new(
         content: "You're already in a game! You can't make another one...",
       ));
@@ -58,7 +80,7 @@ final class MultiplayerGameManager<T extends MultiplayerGame> {
     }
 
     code = c;
-    bot.games.games[code] = this;
+    bot.games.registry[code] = this;
 
     late DmChannel dms;
 

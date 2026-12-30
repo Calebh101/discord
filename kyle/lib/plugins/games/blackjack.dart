@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'dart:math';
 
+import 'package:async/async.dart';
 import 'package:collection/collection.dart';
 import 'package:discord/discord.dart';
 
@@ -17,8 +18,10 @@ final class BlackjackGame({
   @override
   MultiplayerGameInfo get info => .new(id: "blackjack", name: "Blackjack", description: "Classic blackjack!", minPlayers: 1);
 
+  CancelableOperation? waiting;
+
   @override
-  void onGameStart(GameContext context) async {
+  Future<void> onGameStart(GameContext context) async {
     final Map<GameBotPlayer, BotPersonality> personalities = {
       for (final bot in players.whereType<GameBotPlayer>()) bot: .values.random(),
     };
@@ -35,13 +38,15 @@ final class BlackjackGame({
       ],
     ));
 
+    if (shouldHalt) return;
+
     Future<void> updatePublicMessage([List<EmbedFieldBuilder>? fields]) async {
       await tryCatchA(() async {
         await publicMessage.edit(.new(
           embeds: [
             .new(
               color: Colors.orange,
-              title: "Blackjack",
+              title: "Blackjack: ${context.manager.code}",
               fields: [
                 .new(name: "Details", value: "Round **$round/$rounds**\n**${players.length}** players", isInline: false),
                 .new(name: "Scores", value: players.map((player) {
@@ -56,6 +61,9 @@ final class BlackjackGame({
     }
 
     for (round = 1; round <= rounds; round++) {
+      await Future.delayed(.new(seconds: 3));
+      if (shouldHalt) return;
+
       final allCards = generateCards(decks: ((players.length + 1) / 3).ceil());
       final Map<GamePlayer, int?> roundScores = {};
 
@@ -65,36 +73,34 @@ final class BlackjackGame({
         return card;
       }
 
-      for (final player in players) {
+      for (final player in players.toList()) {
         final List<Card> cards = [nextCard()];
         bool? hit;
 
-        final messages = await tryMessageAllPlayers(
-          (x) => .new(
-            embeds: [
-              .new(
-                color: Colors.yellow,
-                description: "# It's *${player.name}*'s turn!\n\nRound **$round/$rounds**",
-                fields: [
-                  .new(name: "Cards", value: "They have **1** card.", isInline: false),
-                ],
-              ),
-            ],
-            allowedMentions: .new(),
-          ),
-          except: [player],
-        );
-
         await updatePublicMessage([
-          .new(name: "Turn", value: "# It's *${player.name}*'s turn!", isInline: false),
+          .new(name: "Turn", value: "It's *${player.name}*'s turn!", isInline: false),
         ]);
 
-        if (messages == null) return;
+        if (shouldHalt) return;
 
         if (player is GameRealPlayer) {
-          List<int> possibleScores = getAllScores(cards: cards);
-
           while (true) {
+            hit = null;
+
+            await tryMessageAllPlayers(
+              (x) => .new(
+                embeds: [
+                  .new(
+                    color: Colors.purple,
+                    description: "# It's *${player.name}*'s turn!\n\nRound **$round/$rounds**\nThey have **${cards.length}** card${cards.length != 1 ? "s" : ""}.",
+                  ),
+                ],
+                allowedMentions: .new(),
+              ),
+              except: [player],
+            );
+
+            final possibleScores = getAllScores(cards: cards);
             final tag = "bj${Random().nextInt(1000000)}";
 
             final m = await tryMessagePlayer(player, .new(
@@ -113,35 +119,44 @@ final class BlackjackGame({
             ));
 
             if (m == null) continue;
+            if (shouldHalt) return;
+
+            final subscription = onPlayerLeaveUnexpectedStream.stream.listen((x) {
+              if (x.$1 != player) return;
+              Logger.print("Blackjack", "Cleaning up on operation ${waiting.runtimeType} for player ${x.$1.name} (${x.$1.id})...");
+              waiting?.cancel();
+            });
+
+            final completer = Completer<void>();
+
+            final click = context.client.onMessageComponentInteraction.where((e) {
+              final i = e.interaction;
+
+              return i.channelId == player.channel.id && (i.user?.id ?? i.member?.id) == player.user.id && (i.data.customId == "${tag}hit" || i.data.customId == "${tag}stay");
+            }).listen(null);
+
+            click.onData((e) async {
+              if (completer.isCompleted) return;
+              hit = e.interaction.data.customId == "${tag}hit";
+              completer.complete();
+
+              await tryCatchA(() async {
+                await e.interaction.respond(
+                  MessageUpdateBuilder(components: []),
+                  updateMessage: true,
+                );
+              });
+            });
 
             try {
-              await () async {
-                await for (final event in context.client.onMessageComponentInteraction) {
-                  final interaction = event.interaction;
-                  final id = interaction.data.customId;
+              waiting = .fromFuture(completer.future);
+              await waiting?.valueOrCancellation().timeout(.new(minutes: 3));
+            } on TimeoutException catch (_) {} finally {
+              await click.cancel();
+            }
 
-                  if (interaction.channelId != player.channel.id) continue;
-                  if ((interaction.user?.id ?? interaction.member?.id) != player.user.id) continue;
-                  if (!id.startsWith(tag)) continue;
-
-                  hit = switch (id.replaceFirst(tag, "")) {
-                    "hit" => true,
-                    "stay" => false,
-                    _ => null,
-                  };
-
-                  if (hit != null) continue;
-
-                  await tryCatchA(() async {
-                    final x = await interaction.respond(MessageBuilder(
-                      content: "Loading...",
-                    ), withResponse: true);
-
-                    await x!.resource!.message!.delete();
-                  });
-                }
-              }().timeout(.new(minutes: 3));
-            } on TimeoutException catch (_) {}
+            subscription.cancel();
+            if (shouldHalt) return;
 
             if (hit == true) {
               cards.add(nextCard());
@@ -174,10 +189,11 @@ final class BlackjackGame({
                 );
 
                 await updatePublicMessage([
-                  .new(name: "Turn", value: "# *${player.name}* busted!", isInline: false),
+                  .new(name: "Turn", value: "*${player.name}* busted!", isInline: false),
                 ]);
 
                 await Future.delayed(.new(seconds: 2));
+                if (shouldHalt) return;
                 break;
               } else if (possibleScores.contains(21)) {
                 roundScores[player] = 21;
@@ -206,10 +222,11 @@ final class BlackjackGame({
                 );
 
                 await updatePublicMessage([
-                  .new(name: "Turn", value: "# *${player.name}* got a blackjack!", isInline: false),
+                  .new(name: "Turn", value: "*${player.name}* got a blackjack!", isInline: false),
                 ]);
 
                 await Future.delayed(.new(seconds: 2));
+                if (shouldHalt) return;
                 break;
               }
             } else if (hit == false) {
@@ -219,7 +236,7 @@ final class BlackjackGame({
                 embeds: [
                   .new(
                     color: Colors.blue,
-                    description: "# You stayed with a **${possibleScores.first}**.\nYour cards: **${cards.map((x) => x.symbol).join(", ")}**",
+                    description: "# You stayed with **${possibleScores.first}**.\nYour cards: **${cards.map((x) => x.symbol).join(", ")}**",
                   ),
                 ],
               ));
@@ -239,25 +256,44 @@ final class BlackjackGame({
               );
 
               await updatePublicMessage([
-                .new(name: "Turn", value: "# *${player.name}* stayed.", isInline: false),
+                .new(name: "Turn", value: "*${player.name}* stayed.", isInline: false),
               ]);
 
               await Future.delayed(.new(seconds: 2));
+              if (shouldHalt) return;
               break;
             } else {
               onPlayerLeaveUnexpected(player, PlayerTimeoutException(player.user));
+              if (shouldHalt) return;
               break;
             }
           }
-        } else if (player is GameBotPlayer) {
+        } else if (player is GameBotPlayer) { // TODO: Timing
           final personality = personalities[player]!;
-          List<int> possibleScores = getAllScores(cards: cards);
 
           while (true) {
+            final possibleScores = getAllScores(cards: cards);
+
+            await tryMessageAllPlayers(
+              (x) => .new(
+                embeds: [
+                  .new(
+                    color: Colors.purple,
+                    description: "# It's *${player.name}*'s turn!\n\nRound **$round/$rounds**\nThey have **${cards.length}** card${cards.length != 1 ? "s" : ""}.",
+                  ),
+                ],
+                allowedMentions: .new(),
+              ),
+              except: [player],
+            );
+
+            await Future.delayed(.new(seconds: 2));
+            if (shouldHalt) return;
+
             hit = switch (personality) {
-              .safe => possibleScores.first >= 15,
-              .medium => possibleScores.first >= 17,
-              .risky => possibleScores.first >= 19,
+              .safe => possibleScores.first < 15,
+              .medium => possibleScores.first < 17,
+              .risky => possibleScores.first < 19,
             };
 
             if (hit == true) {
@@ -267,44 +303,84 @@ final class BlackjackGame({
               if (possibleScores.isEmpty) {
                 roundScores[player] = null;
 
+                await tryMessageAllPlayers(
+                  (_) {
+                    return .new(
+                      embeds: [
+                        .new(
+                          color: Colors.red,
+                          description: "# *${player.name}* busted!",
+                        ),
+                      ],
+                    );
+                  },
+                  except: [player],
+                );
+
                 await updatePublicMessage([
-                  .new(name: "Turn", value: "# *${player.name}* busted!", isInline: false),
+                  .new(name: "Turn", value: "*${player.name}* busted!", isInline: false),
                 ]);
 
                 await Future.delayed(.new(seconds: 2));
+                if (shouldHalt) return;
                 break;
               } else if (possibleScores.contains(21)) {
                 roundScores[player] = 21;
 
+                await tryMessageAllPlayers(
+                  (_) {
+                    return .new(
+                      embeds: [
+                        .new(
+                          color: Colors.green,
+                          description: "# *${player.name}* got a blackjack!",
+                        ),
+                      ],
+                    );
+                  },
+                  except: [player],
+                );
+
                 await updatePublicMessage([
-                  .new(name: "Turn", value: "# *${player.name}* got a blackjack!", isInline: false),
+                  .new(name: "Turn", value: "*${player.name}* got a blackjack!", isInline: false),
                 ]);
 
                 await Future.delayed(.new(seconds: 2));
+                if (shouldHalt) return;
                 break;
               }
             } else {
               roundScores[player] = possibleScores.first;
 
+              await tryMessageAllPlayers(
+                (_) {
+                  return .new(
+                    embeds: [
+                      .new(
+                        color: Colors.blue,
+                        description: "# *${player.name}* stayed.",
+                      ),
+                    ],
+                  );
+                },
+                except: [player],
+              );
+
               await updatePublicMessage([
-                .new(name: "Turn", value: "# *${player.name}* stayed.", isInline: false),
+                .new(name: "Turn", value: "*${player.name}* stayed.", isInline: false),
               ]);
 
               await Future.delayed(.new(seconds: 2));
+              if (shouldHalt) return;
               break;
             }
           }
         }
       }
 
+      if (shouldHalt) return;
       final hand = [nextCard()];
       int? dealerScore;
-
-      EmbedFieldBuilder buildDealerField() {
-        final scores = getAllScores(cards: hand);
-
-        return .new(name: "Turn", value: "# It's the dealer's turn!\n\nCards: **${hand.map((x) => x.symbol).join(", ")}**\nPossible scores: **${scores.join(", ")}**", isInline: false);
-      }
 
       while (true) {
         await Future.delayed(.new(seconds: 2));
@@ -314,7 +390,7 @@ final class BlackjackGame({
           (player) => .new(
             embeds: [
               .new(
-                color: Colors.blue,
+                color: Colors.purple,
                 description: "# It's the dealer's turn!\n\nCards: **${hand.map((x) => x.symbol).join(", ")}**\nPossible scores: **${scores.join(", ")}**",
               ),
             ],
@@ -322,13 +398,14 @@ final class BlackjackGame({
         );
 
         await updatePublicMessage([
-          buildDealerField(),
+          .new(name: "Turn", value: "**It's the dealer's turn!**\n\nCards: **${hand.map((x) => x.symbol).join(", ")}**\nPossible scores: **${scores.join(", ")}**", isInline: false),
           .new(name: "Scores", value: "## Round $round/$rounds Scores\n\n${roundScores.mapTo((player, score) {
             return "- *${player.name}*: **${score ?? "Busted"}**";
           }).join("\n")}", isInline: false),
         ]);
 
         await Future.delayed(.new(seconds: 2));
+        if (shouldHalt) return;
         final pass = !isSoft17(hand) && scores.first >= 17;
 
         if (pass) {
@@ -338,7 +415,7 @@ final class BlackjackGame({
                 embeds: [
                   .new(
                     color: Colors.blue,
-                    description: "# The dealer stayed with a **${scores.first}**.",
+                    description: "The dealer will stay with **${scores.first}**.",
                   ),
                 ],
               );
@@ -346,6 +423,7 @@ final class BlackjackGame({
           );
 
           dealerScore = scores.first;
+          if (shouldHalt) return;
           break;
         } else {
           await tryMessageAllPlayers(
@@ -354,7 +432,7 @@ final class BlackjackGame({
                 embeds: [
                   .new(
                     color: Colors.orange,
-                    description: "# The dealer will hit...",
+                    description: "The dealer will hit...",
                   ),
                 ],
               );
@@ -363,6 +441,7 @@ final class BlackjackGame({
 
           hand.add(nextCard());
           final scores = getAllScores(cards: hand);
+          if (shouldHalt) return;
 
           if (scores.isEmpty) {
             await tryMessageAllPlayers(
@@ -371,13 +450,14 @@ final class BlackjackGame({
                   embeds: [
                     .new(
                       color: Colors.red,
-                      description: "# The dealer busted!",
+                      description: "**The dealer got a ${hand.last.symbol} and busted!**",
                     ),
                   ],
                 );
               },
             );
 
+            if (shouldHalt) return;
             break;
           } else if (scores.first == 21) {
             await tryMessageAllPlayers(
@@ -386,7 +466,7 @@ final class BlackjackGame({
                   embeds: [
                     .new(
                       color: Colors.green,
-                      description: "# The dealer got a blackjack!",
+                      description: "**The dealer got a blackjack!**",
                     ),
                   ],
                 );
@@ -394,11 +474,13 @@ final class BlackjackGame({
             );
 
             dealerScore = 21;
+            if (shouldHalt) return;
             break;
           }
         }
       }
 
+      if (shouldHalt) return;
       final List<GamePlayer> winners = [];
 
       for (final player in players) {
@@ -416,27 +498,21 @@ final class BlackjackGame({
         scores[player] = (scores[player] ?? 0) + 1;
       }
 
-      final text = """
-## Round $round/$rounds Scores
+      final totalScoresText = players.sorted((a, b) {
+        return (scores[b] ?? 0).compareTo(scores[a] ?? 0);
+      }).map((player) {
+        final winner = winners.contains(player);
+        final score = scores[player] ?? 0;
 
-- Dealer: **${dealerScore ?? "Busted"}**
-${roundScores.mapTo((player, score) {
-  return "- *${player.name}*: **${score ?? "Busted"}**";
-}).join("\n")}
+        return "- *${player.name}*${winner ? " (**+1**)" : ""}: **$score**";
+      }).join("\n");
 
-${winners.isEmpty ? "There were no winners." : """
-**${winners.map((x) => "*${x.name}*").join(", ")}**
-""".trim()}
+      final roundScoresText = "- Dealer: **${dealerScore ?? "Busted"}**\n${roundScores.mapTo((player, score) {
+        return "- *${player.name}*: **${score ?? "Busted"}**";
+      }).join("\n")}";
 
-## Total Scores
-${players.sorted((a, b) {
-  return (scores[b] ?? 0).compareTo(scores[a] ?? 0);
-}).map((player) {
-  final winner = winners.contains(player);
-  final score = scores[player] ?? 0;
-
-  return "- *${player.name}*${winner ? " (**+1**)" : ""}: **$score**";
-}).join("\n")}
+      final winnersText = winners.isEmpty ? "There were no winners." : """
+        **${winners.map((x) => "*${x.name}*").join(", ")}**
       """.trim();
 
       await tryMessageAllPlayers(
@@ -444,43 +520,67 @@ ${players.sorted((a, b) {
           embeds: [
             .new(
               color: Colors.blue,
-              description: text.maxLength(2000, ellipsis: true),
+              description: "## Round $round/$rounds Scores\n\n$roundScoresText\n\n$winnersText\n\n## Total Scores\n\n$totalScoresText",
             ),
           ],
         ),
       );
 
       await updatePublicMessage([
-        buildDealerField(),
-        .new(name: "Scores", value: text.maxLength(1024, ellipsis: true), isInline: false),
+        .new(name: "Round $round/$rounds Scores", value: roundScoresText, isInline: false),
+        .new(name: "Round $round/$rounds Winners", value: winnersText, isInline: false),
+        .new(name: "Total Scores", value: totalScoresText, isInline: false),
       ]);
 
-      await Future.delayed(.new(seconds: 5));
+      if (shouldHalt) return;
     }
 
-    final text = """
-## Total Scores
-${players.sorted((a, b) {
-  return (scores[b] ?? 0).compareTo(scores[a] ?? 0);
-}).map((player) {
-  final score = scores[player] ?? 0;
-  return "- *${player.name}*: **$score**";
-}).join("\n")}
-    """.trim();
+    final sorted = players.sorted((a, b) {
+      return (scores[b] ?? 0).compareTo(scores[a] ?? 0);
+    });
+
+    final List<GamePlayer> winners = .from(sorted);
+    final topScore = scores[winners.first];
+
+    if (topScore != null) {
+      winners.removeWhere((x) {
+        final score = scores[x] ?? 0;
+        return score <= 0 || score < topScore;
+      });
+    } else {
+      winners.clear();
+    }
+
+    final totalScoresText = sorted.map((player) {
+      final score = scores[player] ?? 0;
+      return "- *${player.name}*: **$score** ${topScore != null && score >= topScore ? ":star:" : ""}".trim();
+    }).join("\n");
+
+    final winnersText = "**${winners.nullIfEmpty?.map((x) => "*${x.name}*").join(", ") ?? "There were no winners!"}**";
 
     await tryMessageAllPlayers(
       (player) => .new(
         embeds: [
           .new(
             color: Colors.green,
-            description: text.maxLength(2000, ellipsis: true),
+            description: """
+# The game is over!
+
+## Total Scores
+$totalScoresText
+
+## Winners
+$winnersText
+            """.trim(),
           ),
         ],
       ),
     );
 
     await updatePublicMessage([
-      .new(name: "Scores", value: text.maxLength(1024, ellipsis: true), isInline: false),
+      .new(name: "The game is over!", value: "Thanks for playing!", isInline: false),
+      .new(name: "Scores", value: totalScoresText, isInline: false),
+      .new(name: "Winners", value: winnersText, isInline: false),
     ]);
 
     gameEnded();
@@ -527,6 +627,9 @@ ${players.sorted((a, b) {
 
   @override
   Future<void> onPlayerLeaveUnexpected(GameRealPlayer player, UnexpectedPlayerLeaveException error) async {
+    if (!players.contains(player)) return;
+    await super.onPlayerLeaveUnexpected(player, error);
+
     await tryMessageAllPlayers(
       (x) => .new(
         embeds: [
@@ -539,7 +642,16 @@ ${players.sorted((a, b) {
       ),
     );
 
-    return await super.onPlayerLeaveUnexpected(player, error);
+    try {
+      await player.channel.sendMessage(.new(
+        embeds: [
+          .new(
+            color: Colors.red,
+            description: error.personalMessage,
+          ),
+        ],
+      ));
+    } catch (_) {}
   }
 
   @override

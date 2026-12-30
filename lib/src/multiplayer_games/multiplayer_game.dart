@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:collection/collection.dart';
 import 'package:discord/discord.dart';
 import 'package:meta/meta.dart';
@@ -8,8 +10,14 @@ abstract class MultiplayerGame {
   @nonVirtual
   final List<GamePlayer> players = [];
 
+  @nonVirtual StreamController<(GameRealPlayer player, UnexpectedPlayerLeaveException error)> onPlayerLeaveUnexpectedStream = .broadcast();
+  @nonVirtual StreamController<bool> onGameStopStream = .broadcast();
+
   @nonVirtual bool started = false;
   @nonVirtual bool stopped = false;
+
+  @nonVirtual
+  bool get shouldHalt => stopped;
 
   @mustCallSuper
   Future<String?> onPlayerJoin(GameRealPlayer player) async {
@@ -25,6 +33,9 @@ abstract class MultiplayerGame {
 
   @mustCallSuper
   Future<String?> onBotJoin(GameBotPlayer bot) async {
+    if (started) return "This game has already started.";
+    if (stopped) return "This game has already stopped.";
+
     final maxPlayers = info.maxPlayers;
     if (maxPlayers != null && players.length >= maxPlayers) return "This game is full.";
 
@@ -33,7 +44,7 @@ abstract class MultiplayerGame {
   }
 
   @mustCallSuper
-  Future<void> onPlayerLeave(GameRealPlayer player) async {
+  Future<void> onPlayerLeave(GameRealPlayer player, {bool kicked = false}) async {
     players.remove(player);
   }
 
@@ -45,7 +56,9 @@ abstract class MultiplayerGame {
   @mustCallSuper
   @mustBeOverridden
   Future<void> onPlayerLeaveUnexpected(GameRealPlayer player, UnexpectedPlayerLeaveException error) async {
+    if (!players.contains(player)) return;
     players.remove(player);
+    onPlayerLeaveUnexpectedStream.sink.add((player, error));
 
     if (players.none((x) => x is GameRealPlayer)) {
       onGameForceStop();
@@ -55,15 +68,17 @@ abstract class MultiplayerGame {
   @mustCallSuper
   Future<void> onGameStop() async {
     stopped = true;
+    onGameStopStream.sink.add(false);
   }
 
   @mustCallSuper
   @mustBeOverridden
   Future<void> onGameForceStop() async {
     stopped = true;
+    onGameStopStream.sink.add(true);
   }
 
-  void onGameStart(GameContext context);
+  Future<void> onGameStart(GameContext context);
 
   @mustCallSuper
   Future<void> gameEnded() async {
@@ -80,6 +95,7 @@ abstract class MultiplayerGame {
     try {
       return await player.channel.sendMessage(builder);
     } catch (e) {
+      if (!players.contains(player)) return null;
       Logger.warn("Game.${info.id}", "Unable to DM player ${player.user.id} (channel=${player.channel.id}): $e");
       await onPlayerLeaveUnexpected(player, PlayerDMFailException(player.user, e));
       return null;
