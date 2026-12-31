@@ -9,7 +9,7 @@ final class GuessTheNumberGame({
   required final int max,
 }) extends MultiplayerGame {
   @override
-  MultiplayerGameInfo get info => .new(id: "gtn", name: "Guess the Number", description: "Guess the number! Each player takes turns to guess the number, and the game will tell you if the number is higher or lower than the guess.", minPlayers: 1, allowBots: true);
+  MultiplayerGameInfo get info => .new(id: "gtn", name: "Guess the Number", description: "Guess the number! Each player takes turns to guess the number, and the game will tell you if the number is higher or lower than the guess.", minPlayers: 1, maxPlayers: 100, allowBots: true);
 
   CancelableOperation? waiting;
 

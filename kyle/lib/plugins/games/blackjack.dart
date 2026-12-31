@@ -16,7 +16,7 @@ final class BlackjackGame({
   required final int rounds,
 }) extends MultiplayerGame {
   @override
-  MultiplayerGameInfo get info => .new(id: "blackjack", name: "Blackjack", description: "Classic blackjack!", minPlayers: 1);
+  MultiplayerGameInfo get info => .new(id: "blackjack", name: "Blackjack", description: "Classic blackjack!", minPlayers: 1, maxPlayers: 50);
 
   CancelableOperation? waiting;
 
@@ -77,6 +77,7 @@ final class BlackjackGame({
 
       final allCards = generateCards(decks: ((players.length + 1) / 3).ceil());
       final Map<GamePlayer, int?> roundScores = {};
+      final List<GamePlayer> blackjackIn2 = [];
 
       Card nextCard() {
         final card = allCards.random();
@@ -210,11 +211,19 @@ final class BlackjackGame({
               } else if (possibleScores.contains(21)) {
                 roundScores[player] = 21;
 
+                if (possibleScores.length == 2) {
+                  blackjackIn2.add(player);
+                }
+
                 await tryMessagePlayer(player, .new(
                   embeds: [
                     .new(
                       color: Colors.green,
                       description: "# You got a blackjack!\nYour cards: **${cards.map((x) => x.symbol).join(", ")}**",
+                    ),
+                    if (possibleScores.length == 2) .new(
+                      color: Colors.green,
+                      description: "Because you got a blackjack in 2 cards, you will get **2** points if you win this round!",
                     ),
                   ],
                 ));
@@ -339,6 +348,7 @@ final class BlackjackGame({
               }
             } else {
               roundScores[player] = possibleScores.first;
+              if (possibleScores.first == 21 && possibleScores.length == 2) blackjackIn2.add(player);
 
               await tryMessageAllPlayers(
                 (_) {
@@ -379,7 +389,7 @@ final class BlackjackGame({
             .new(
               color: Colors.blue,
               description: "# Round $round/$rounds Scores\n\n${roundScores.mapTo((player, score) {
-                return "- *${player.name}*: **${score ?? "Busted"}**";
+                return "- *${player.name}*: **${score ?? "Busted"}${blackjackIn2.contains(player) ? "\\*" : ""}**";
               }).join("\n")}",
             ),
           ],
@@ -406,7 +416,7 @@ final class BlackjackGame({
         await updatePublicMessage([
           .new(name: "Turn", value: "**It's the dealer's turn!**\n\nCards: **${hand.map((x) => x.symbol).join(", ")}**\nPossible scores: **${scores.join(", ")}**", isInline: false),
           .new(name: "Round $round/$rounds Scores", value: roundScores.mapTo((player, score) {
-            return "- *${player.name}*: **${score ?? "Busted"}**";
+            return "- *${player.name}*: **${score ?? "Busted"}${blackjackIn2.contains(player) ? "\\*" : ""}**";
           }).join("\n"), isInline: false),
         ]);
 
@@ -447,6 +457,8 @@ final class BlackjackGame({
 
           hand.add(nextCard());
           final scores = getAllScores(cards: hand);
+
+          await Future.delayed(.new(seconds: 2));
           if (shouldHalt) return;
 
           if (scores.isEmpty) {
@@ -502,7 +514,7 @@ final class BlackjackGame({
       }
 
       for (final player in winners) {
-        scores[player] = (scores[player] ?? 0) + 1;
+        scores[player] = (scores[player] ?? 0) + (blackjackIn2.contains(player) ? 2 : 1);
       }
 
       final totalScoresText = players.sorted((a, b) {
@@ -511,11 +523,11 @@ final class BlackjackGame({
         final winner = winners.contains(player);
         final score = scores[player] ?? 0;
 
-        return "- *${player.name}*${winner ? " (**+1**)" : ""}: **$score**";
+        return "- *${player.name}*${winner ? " (**+${blackjackIn2.contains(player) ? 2 : 1}**)" : ""}: **$score**";
       }).join("\n");
 
       final roundScoresText = "- Dealer: **${dealerScore ?? "Busted"}**\n${roundScores.mapTo((player, score) {
-        return "- *${player.name}*: **${score ?? "Busted"}**";
+        return "- *${player.name}*: **${score ?? "Busted"}${blackjackIn2.contains(player) ? "\\*" : ""}**";
       }).join("\n")}";
 
       final winnersText = winners.isEmpty ? "There were no winners." : """
@@ -572,6 +584,7 @@ final class BlackjackGame({
             description: """
 # The game is over!
 Thanks for playing!
+Total rounds: **$rounds**
 
 ## Total Scores
 $totalScoresText
@@ -585,8 +598,7 @@ $winnersText
     );
 
     await updatePublicMessage([
-      .new(name: "The game is over!", value: "Thanks for playing!", isInline: false),
-      .new(name: "Scores", value: totalScoresText, isInline: false),
+      .new(name: "The game is over!", value: "Thanks for playing!\nTotal rounds: **$rounds**", isInline: false),
       .new(name: "Winners", value: winnersText, isInline: false),
     ]);
 

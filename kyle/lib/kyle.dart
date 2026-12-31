@@ -8,6 +8,7 @@ import 'package:kyle/plugins/math/math.dart';
 import 'package:kyle/plugins/memberrole/memberrole.dart';
 import 'package:kyle/plugins/modlog_events.dart';
 import 'package:kyle/plugins/mrbeast/mrbeast.dart';
+import 'package:kyle/plugins/presence/presence.dart';
 import 'package:kyle/plugins/purge/purge.dart';
 import 'package:kyle/plugins/quote/quote.dart';
 import 'package:kyle/plugins/reminders/reminders.dart';
@@ -15,23 +16,6 @@ import 'package:kyle/plugins/roleselector/roleselector.dart';
 import 'package:kyle/plugins/stickyrole/stickyrole.dart';
 import 'package:kyle/plugins/tags/tags.dart';
 import 'package:kyle/plugins/welcome/welcome.dart';
-
-final Map<String, ActivityType> statuses = {
-  "Holding down the server": .game,
-  "Watching for misbehavior": .watching,
-  "On my best behavior": .game,
-  "Having a good day :)": .game,
-  "Looking out for invaders": .listening,
-  "Having fun with Dart": .game,
-  "Finding secret channels": .watching,
-  "Hoping to see some cool channels": .watching,
-  "Fighting against the bad guys": .competing,
-  "Playing Discord bot simulator": .game,
-  "On a date": .competing,
-  "Just missed trash day again": .watching,
-  "Holding my code together": .competing,
-  "Waiting for something to happen": .watching,
-};
 
 final class Kyle extends DiscordBot {
   new({super.dev});
@@ -45,6 +29,7 @@ final class Kyle extends DiscordBot {
     ModlogPlugin(),
     StatusPlugin(),
 
+    PresencePlugin(),
     ModlogEventsPlugin(),
     PurgePlugin(),
     TagsPlugin(),
@@ -110,32 +95,6 @@ final class Kyle extends DiscordBot {
           }
         } catch (_) {}
       });
-
-      void updatePresence() {
-        final status = statuses.entries.random();
-        Logger.print("Presence", "Setting presence to: ${status.key} (${status.value.value})");
-
-        client.updatePresence(.new(
-          since: .now(),
-          status: .online,
-          isAfk: false,
-          activities: [
-            .new(
-              name: [
-                status.key,
-                if (dev) "(dev)",
-              ].join(" "),
-              type: status.value,
-            ),
-          ],
-        ));
-      }
-
-      Timer.periodic(.new(hours: 1), (_) async {
-        updatePresence();
-      });
-
-      updatePresence();
 
       if (!dev) {
         await alertOwners(client, store, .new(

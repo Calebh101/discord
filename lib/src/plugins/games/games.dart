@@ -452,7 +452,7 @@ sealed class MultiplayerGamesAutocomplete extends AutocompleteHandler<String> {
       final (_, code, manager) = x;
 
       return .new(
-        name: "$code: ${manager.game.info.name}, ${manager.game.players.length}/${manager.game.info.maxPlayers ?? "infinite"} players",
+        name: "$code: ${manager.game.info.name}, ${manager.game.players.length}/${manager.game.info.maxPlayers} players",
         value: code,
       );
     });

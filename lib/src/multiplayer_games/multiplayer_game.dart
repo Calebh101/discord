@@ -27,9 +27,7 @@ abstract class MultiplayerGame {
     if (started) return "This game has already started.";
     if (stopped) return "This game has already stopped.";
 
-    final maxPlayers = info.maxPlayers;
-    if (maxPlayers != null && players.length >= maxPlayers) return "This game is full.";
-
+    if (players.length >= info.maxPlayers) return "This game is full.";
     if (bannedForThisGame.contains(player.user.id)) return "You can't join this game.";
 
     players.add(player);
@@ -41,8 +39,7 @@ abstract class MultiplayerGame {
     if (started) return "This game has already started.";
     if (stopped) return "This game has already stopped.";
 
-    final maxPlayers = info.maxPlayers;
-    if (maxPlayers != null && players.length >= maxPlayers) return "This game is full.";
+    if (players.length >= info.maxPlayers) return "This game is full.";
 
     players.add(bot);
     return null;
@@ -127,7 +124,7 @@ class MultiplayerGameInfo({
   required final String name,
   required final String description,
   required final int minPlayers,
-  final int? maxPlayers,
+  required final int maxPlayers,
   final bool allowBots = false,
 });
 
