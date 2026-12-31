@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'dart:math';
 
+import 'package:async/async.dart';
 import 'package:discord/discord.dart';
 
 final class GuessTheNumberGame({
@@ -9,6 +10,8 @@ final class GuessTheNumberGame({
 }) extends MultiplayerGame {
   @override
   MultiplayerGameInfo get info => .new(id: "gtn", name: "Guess the Number", description: "Guess the number! Each player takes turns to guess the number, and the game will tell you if the number is higher or lower than the guess.", minPlayers: 1, allowBots: true);
+
+  CancelableOperation? waiting;
 
   @override
   Future<void> onGameStart(GameContext context) async {
@@ -80,44 +83,59 @@ final class GuessTheNumberGame({
         if (shouldHalt) return;
 
         int? guess;
+        final completer = Completer<bool>();
+
+        final click = context.client.onMessageCreate.where((x) {
+          return x.message.channelId == player.channel.id && x.message.author.id == player.user.id;
+        }).listen(null);
+
+        final subscription = onPlayerLeaveUnexpectedStream.stream.listen((x) {
+          if (x.$1 != player) return;
+          Logger.print("GTN", "Cleaning up on operation ${waiting.runtimeType} for player ${x.$1.name} (${x.$1.id})...");
+          waiting?.cancel();
+        });
+
+        click.onData((event) async {
+          if (event.message.channelId != player.channel.id) return;
+          if (event.message.author.id != player.user.id) return;
+
+          String? error;
+          guess = .tryParse(event.message.content);
+
+          if (guess == null) {
+            error = "Invalid number.";
+          } else {
+            if (guess! < min) error = "Number too low.";
+            else if (guess! > max) error = "Number too hig.";
+            else return completer.complete(true);
+          }
+
+          guess = null;
+
+          final m = await tryMessagePlayer(
+            player,
+            .new(
+              embeds: [
+                .new(
+                  color: Colors.red,
+                  description: error,
+                ),
+              ],
+              allowedMentions: .new(),
+            ),
+          );
+
+          completer.complete(m != null);
+        });
 
         try {
-          await () async {
-            await for (final event in context.client.onMessageCreate) {
-              if (event.message.channelId != player.channel.id) continue;
-              if (event.message.author.id != player.user.id) continue;
+          waiting = .fromFuture(completer.future);
+          await waiting?.valueOrCancellation().timeout(.new(minutes: 3));
+        } on TimeoutException catch (_) {} finally {
+          await click.cancel();
+        }
 
-              String? error;
-              guess = .tryParse(event.message.content);
-
-              if (guess == null) {
-                error = "Invalid number.";
-              } else {
-                if (guess! < min) error = "Number too low.";
-                else if (guess! > max) error = "Number too hig.";
-                else break;
-              }
-
-              guess = null;
-
-              final m = await tryMessagePlayer(
-                player,
-                .new(
-                  embeds: [
-                    .new(
-                      color: Colors.red,
-                      description: error,
-                    ),
-                  ],
-                  allowedMentions: .new(),
-                ),
-              );
-
-              if (m == null) break;
-            }
-          }().timeout(.new(minutes: 1));
-        } on TimeoutException catch (_) {}
-
+        subscription.cancel();
         if (shouldHalt) return;
 
         if (guess == null) {
@@ -177,6 +195,7 @@ final class GuessTheNumberGame({
 
   @override
   Future<void> onGameForceStop() {
+    waiting?.cancel();
     return super.onGameForceStop();
   }
 

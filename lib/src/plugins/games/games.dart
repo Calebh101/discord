@@ -31,9 +31,9 @@ final class MultiplayerGamesPlugin extends DiscordPlugin {
         final registry = bot.games;
         final games = registry.allGames;
 
-        Logger.print("Games", "${registry.allGames.length} active / ${registry.registry.length} registered");
+        Logger.print("Games", "${games.length} active / ${registry.registry.length} registered");
         if (games.isEmpty) return;
-        Logger.print("Games", "");
+        Logger.print("Games", "All active (${games.length}):\n");
 
         for (final (i, manager) in games.indexed) {
           Logger.print("Game #${i + 1}", "${i + 1}. ${manager.game.info.id} ${manager.code} (${manager.private ? "private" : "public"}): ${manager.game.players.whereType<GameRealPlayer>().length}/${manager.game.players.length} real players, started/stopped=${manager.game.started}/${manager.game.stopped}, owner: ${manager.owner.username} (${manager.owner.id})");
@@ -431,6 +431,7 @@ final class MultiplayerGameCommands extends TopLevelParentCommand {
     if (game.started) {
       await game.onPlayerLeaveUnexpected(player, PlayerKickException(player.user));
     } else {
+      game.bannedForThisGame.add(player.user.id);
       await game.onPlayerLeave(player, kicked: true);
     }
 

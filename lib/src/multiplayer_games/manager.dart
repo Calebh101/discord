@@ -3,18 +3,24 @@ import 'package:discord/discord.dart';
 final class MultiplayerGameRegistry {
   final Map<String, MultiplayerGameManager> registry = {};
 
-  Iterable<MultiplayerGameManager> get allGames => registry.values.where((x) => !x.game.stopped);
+  Iterable<MultiplayerGameManager> get allGames {
+    filter();
+    return registry.values.where((x) => !x.game.stopped);
+  }
 
   MultiplayerGameManager? lookup(String code) {
-    registry.removeWhere((_, manager) {
-      return manager.game.stopped;
-    });
-
+    filter();
     return registry[code];
   }
 
   MultiplayerGameManager? removeGame(String code) {
     return registry.remove(code);
+  }
+
+  void filter() {
+    registry.removeWhere((_, manager) {
+      return manager.game.stopped;
+    });
   }
 
   String generateCode({int length = 4, String selection = "abcdefghijklmnopqrstuvwxyz"}) {
@@ -63,7 +69,7 @@ final class MultiplayerGameManager<T extends MultiplayerGame> {
   new({required this.bot, required this.game, required this.private});
 
   Future<void> create(DiscordContext context) async {
-    if (context.bot.games.registry.values.any((x) => x.game.hasPlayer(context.userId))) {
+    if (context.bot.games.allGames.any((x) => x.game.hasPlayer(context.userId))) {
       return context.respond(.new(
         content: "You're already in a game! You can't make another one...",
       ));

@@ -10,6 +10,9 @@ abstract class MultiplayerGame {
   @nonVirtual
   final List<GamePlayer> players = [];
 
+  @nonVirtual
+  final List<Snowflake> bannedForThisGame = [];
+
   @nonVirtual StreamController<(GameRealPlayer player, UnexpectedPlayerLeaveException error)> onPlayerLeaveUnexpectedStream = .broadcast();
   @nonVirtual StreamController<bool> onGameStopStream = .broadcast();
 
@@ -26,6 +29,8 @@ abstract class MultiplayerGame {
 
     final maxPlayers = info.maxPlayers;
     if (maxPlayers != null && players.length >= maxPlayers) return "This game is full.";
+
+    if (bannedForThisGame.contains(player.user.id)) return "You can't join this game.";
 
     players.add(player);
     return null;

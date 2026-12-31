@@ -29,11 +29,22 @@ final class BlackjackGame({
     final Map<GamePlayer, int> scores = {};
     int round = 1;
 
+    await tryMessageAllPlayers(
+      (_) => .new(
+        embeds: [
+          .new(
+            color: Colors.orange,
+            description: "Starting game...",
+          ),
+        ],
+      ),
+    );
+
     final publicMessage = await context.publicChannel.sendMessage(.new(
       embeds: [
         .new(
-          color: Colors.blue,
-          description: "Loading...",
+          color: Colors.orange,
+          description: "Starting game...",
         ),
       ],
     ));
@@ -50,7 +61,7 @@ final class BlackjackGame({
               fields: [
                 .new(name: "Details", value: "Round **$round/$rounds**\n**${players.length}** players", isInline: false),
                 .new(name: "Scores", value: players.map((player) {
-                  return "- *${player.name}*: **${scores[player] ?? "0"}**";
+                  return "- *${player.name}*: **${scores[player] ?? 0}**";
                 }).join("\n").maxLength(1024, ellipsis: true), isInline: false),
                 ...?fields,
               ],
@@ -61,7 +72,7 @@ final class BlackjackGame({
     }
 
     for (round = 1; round <= rounds; round++) {
-      await Future.delayed(.new(seconds: 3));
+      await Future.delayed(.new(seconds: 5));
       if (shouldHalt) return;
 
       final allCards = generateCards(decks: ((players.length + 1) / 3).ceil());
@@ -367,7 +378,7 @@ final class BlackjackGame({
           embeds: [
             .new(
               color: Colors.blue,
-              description: "## Round $round/$rounds Scores\n\n${roundScores.mapTo((player, score) {
+              description: "# Round $round/$rounds Scores\n\n${roundScores.mapTo((player, score) {
                 return "- *${player.name}*: **${score ?? "Busted"}**";
               }).join("\n")}",
             ),
@@ -394,9 +405,9 @@ final class BlackjackGame({
 
         await updatePublicMessage([
           .new(name: "Turn", value: "**It's the dealer's turn!**\n\nCards: **${hand.map((x) => x.symbol).join(", ")}**\nPossible scores: **${scores.join(", ")}**", isInline: false),
-          .new(name: "Scores", value: "## Round $round/$rounds Scores\n\n${roundScores.mapTo((player, score) {
+          .new(name: "Round $round/$rounds Scores", value: roundScores.mapTo((player, score) {
             return "- *${player.name}*: **${score ?? "Busted"}**";
-          }).join("\n")}", isInline: false),
+          }).join("\n"), isInline: false),
         ]);
 
         await Future.delayed(.new(seconds: 2));
@@ -427,7 +438,7 @@ final class BlackjackGame({
                 embeds: [
                   .new(
                     color: Colors.orange,
-                    description: "The dealer will hit...",
+                    description: "# The dealer will hit...",
                   ),
                 ],
               );
@@ -525,7 +536,6 @@ final class BlackjackGame({
       await updatePublicMessage([
         .new(name: "Round $round/$rounds Scores", value: roundScoresText, isInline: false),
         .new(name: "Round $round/$rounds Winners", value: winnersText, isInline: false),
-        .new(name: "Total Scores", value: totalScoresText, isInline: false),
       ]);
 
       if (shouldHalt) return;
