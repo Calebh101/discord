@@ -4,6 +4,7 @@ import 'package:discord/discord.dart';
 import 'package:discord/plugins.dart';
 import 'package:kyle/plugins/games/blackjack.dart';
 import 'package:kyle/plugins/games/gtn.dart';
+import 'package:kyle/plugins/games/uno.dart';
 
 part 'plugin.g.dart';
 
@@ -57,5 +58,14 @@ final class GamesCommand extends TopLevelParentCommand {
     @BoolOption("private", "Whether this game should not be shown in autocomplete.") bool? private,
   ) async {
     MultiplayerGameManager(bot: context.bot, game: BlackjackGame(rounds: rounds), private: private ?? false).create(context);
+  }
+
+  @Subcommand("uno", "Uno!")
+  void uno(
+    DiscordContext context,
+    @BoolOption("stacking", "Allow stacking draw 2's on draw 2's and draw 4's on draw 4's and draw 2's.") bool? stacking,
+    @BoolOption("private", "Whether this game should not be shown in autocomplete.") bool? private,
+  ) async {
+    MultiplayerGameManager(bot: context.bot, game: UnoGame(stacking: stacking ?? false), private: private ?? false).create(context);
   }
 }

@@ -33,7 +33,7 @@ extension on PresenceCommand {
         function: this.clearOverride,
         builder: .subCommand(
           name: "clear-override",
-          description: "Clear any overrides the bot's presence.",
+          description: "Clear the override of the bot's presence.",
           options: [],
           nameLocalizations: null,
           descriptionLocalizations: null,

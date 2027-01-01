@@ -239,6 +239,103 @@ extension on GamesCommand {
         plugin: context.plugin,
       );
     }(),
+    () {
+      return OptionData(
+        name: "uno",
+        function: this.uno,
+        builder: .subCommand(
+          name: "uno",
+          description: "Uno!",
+          options: [
+            () {
+              return CommandOptionBuilder(
+                type: .new(5),
+                name: "stacking",
+                description: "Allow stacking draw 2's on draw 2's and draw 4's on draw 4's and draw 2's.",
+                isRequired: false,
+                choices: null,
+                hasAutocomplete: false,
+                channelTypes: null,
+                minLength: null,
+                maxLength: null,
+                minValue: null,
+                maxValue: null,
+              );
+            }(),
+            () {
+              return CommandOptionBuilder(
+                type: .new(5),
+                name: "private",
+                description:
+                    "Whether this game should not be shown in autocomplete.",
+                isRequired: false,
+                choices: null,
+                hasAutocomplete: false,
+                channelTypes: null,
+                minLength: null,
+                maxLength: null,
+                minValue: null,
+                maxValue: null,
+              );
+            }(),
+          ],
+          nameLocalizations: null,
+          descriptionLocalizations: null,
+        ),
+        autocomplete: null,
+        options: [
+          () {
+            return OptionData<bool>(
+              name: "stacking",
+              builder: () {
+                return CommandOptionBuilder(
+                  type: .new(5),
+                  name: "stacking",
+                  description: "Allow stacking draw 2's on draw 2's and draw 4's on draw 4's and draw 2's.",
+                  isRequired: false,
+                  choices: null,
+                  hasAutocomplete: false,
+                  channelTypes: null,
+                  minLength: null,
+                  maxLength: null,
+                  minValue: null,
+                  maxValue: null,
+                );
+              }(),
+              autocomplete: null,
+              plugin: context.plugin,
+            );
+          }(),
+          () {
+            return OptionData<bool>(
+              name: "private",
+              builder: () {
+                return CommandOptionBuilder(
+                  type: .new(5),
+                  name: "private",
+                  description:
+                      "Whether this game should not be shown in autocomplete.",
+                  isRequired: false,
+                  choices: null,
+                  hasAutocomplete: false,
+                  channelTypes: null,
+                  minLength: null,
+                  maxLength: null,
+                  minValue: null,
+                  maxValue: null,
+                );
+              }(),
+              autocomplete: null,
+              plugin: context.plugin,
+            );
+          }(),
+        ],
+        requiredPerms: .parse(0),
+        needsGuild: false,
+        otherPerms: null,
+        plugin: context.plugin,
+      );
+    }(),
     ...subcommandGroups(context.bot).map((x) => x.build(context)),
   ];
 }

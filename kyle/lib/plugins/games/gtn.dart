@@ -106,13 +106,13 @@ final class GuessTheNumberGame({
             error = "Invalid number.";
           } else {
             if (guess! < min) error = "Number too low.";
-            else if (guess! > max) error = "Number too hig.";
+            else if (guess! > max) error = "Number too big.";
             else return completer.complete(true);
           }
 
           guess = null;
 
-          final m = await tryMessagePlayer(
+          await tryMessagePlayer(
             player,
             .new(
               embeds: [
@@ -124,8 +124,6 @@ final class GuessTheNumberGame({
               allowedMentions: .new(),
             ),
           );
-
-          completer.complete(m != null);
         });
 
         try {

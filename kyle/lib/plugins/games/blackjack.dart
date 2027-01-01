@@ -98,20 +98,23 @@ final class BlackjackGame({
 
         if (player is GameRealPlayer) {
           while (true) {
-            hit = null;
+            Future<void> messageAllForTurn() async {
+              await tryMessageAllPlayers(
+                (x) => .new(
+                  embeds: [
+                    .new(
+                      color: Colors.purple,
+                      description: "# It's *${player.name}*'s turn!\n\nRound **$round/$rounds**\nThey have **${cards.length}** card${cards.length != 1 ? "s" : ""}.",
+                    ),
+                  ],
+                  allowedMentions: .new(),
+                ),
+                except: [player],
+              );
+            }
 
-            await tryMessageAllPlayers(
-              (x) => .new(
-                embeds: [
-                  .new(
-                    color: Colors.purple,
-                    description: "# It's *${player.name}*'s turn!\n\nRound **$round/$rounds**\nThey have **${cards.length}** card${cards.length != 1 ? "s" : ""}.",
-                  ),
-                ],
-                allowedMentions: .new(),
-              ),
-              except: [player],
-            );
+            hit = null;
+            await messageAllForTurn();
 
             final possibleScores = getAllScores(cards: cards);
             final tag = "bj${Random().nextInt(1000000)}";
@@ -211,10 +214,6 @@ final class BlackjackGame({
               } else if (possibleScores.contains(21)) {
                 roundScores[player] = 21;
 
-                if (possibleScores.length == 2) {
-                  blackjackIn2.add(player);
-                }
-
                 await tryMessagePlayer(player, .new(
                   embeds: [
                     .new(
@@ -227,6 +226,12 @@ final class BlackjackGame({
                     ),
                   ],
                 ));
+
+                if (possibleScores.length == 2) {
+                  blackjackIn2.add(player);
+                  await messageAllForTurn();
+                  await Future.delayed(.new(milliseconds: Random().nextInt(1500) + 1000));
+                }
 
                 await tryMessageAllPlayers(
                   (_) {
@@ -289,7 +294,7 @@ final class BlackjackGame({
               break;
             }
           }
-        } else if (player is GameBotPlayer) { // TODO: Timing
+        } else if (player is GameBotPlayer) {
           final personality = personalities[player]!;
 
           while (true) {

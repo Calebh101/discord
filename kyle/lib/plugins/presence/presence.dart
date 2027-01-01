@@ -106,14 +106,14 @@ final class PresenceCommand extends TopLevelParentCommand {
     ));
   }
 
-  @Subcommand("clear-override", "Clear any overrides the bot's presence.", permissionsRequired: .owner)
+  @Subcommand("clear-override", "Clear the override of the bot's presence.", permissionsRequired: .owner)
   void clearOverride(DiscordContext context) async {
     final settings = PresenceSettings(context.store);
     settings.overrideText.delete();
     updatePresence(context.bot, context.client);
 
     await context.respond(.new(
-      content: "Overrides cleared and presence updated.",
+      content: "Override cleared and presence updated.",
     ));
   }
 
@@ -131,7 +131,7 @@ final class PresenceCommand extends TopLevelParentCommand {
     updatePresence(context.bot, context.client);
 
     await context.respond(.new(
-      content: "Overrides cleared and presence updated.",
+      content: "Override set and presence updated.",
     ));
   }
 }
