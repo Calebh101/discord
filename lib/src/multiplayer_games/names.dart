@@ -1,11 +1,12 @@
 const List<String> firstNames = [
-  "Sad",
   "Happy",
   "Excited",
   "Cool",
   "Awesome",
   "Insane",
   "Crazy",
+  "Energetic",
+  "Ecstatic",
 ];
 
 const List<String> lastNames = [
@@ -14,4 +15,13 @@ const List<String> lastNames = [
   "Doggy",
   "Cat",
   "Kitty",
+  "Turtle",
+  "Frog",
+  "Door",
+  "Window",
+  "Person",
+  "Gabe",
+  "Cup",
+  "Dishwasher",
+  "MtVesuvius",
 ];

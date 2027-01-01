@@ -5,6 +5,10 @@ import 'package:async/async.dart';
 import 'package:collection/collection.dart';
 import 'package:discord/discord.dart';
 
+final systemColor = Colors.purple;
+final wildColor = Colors.aqua;
+final alertColor = Colors.orange;
+
 enum UnoCardType {
   number("number"),
   wild("wild"),
@@ -20,7 +24,7 @@ enum UnoCardType {
 
 enum UnoColor {
   red("red", "🟥", Colors.red),
-  yellow("yellow", "🟨", Colors.gold),
+  yellow("yellow", "🟨", Colors.newYellow),
   green("green", "🟩", Colors.green),
   blue("blue", "🟦", Colors.blue),
   ;
@@ -39,9 +43,10 @@ final class UnoCard({
 }) {
   UnoColor? decidedColor;
 
+  bool get isAction => type == .draw2 || type == .reverse || type == .skip;
+  bool get isNumber => type == .number;
   bool get isWild => type == .wild || type == .wildDraw4;
   bool get isDraw => type == .draw2 || type == .wildDraw4;
-  bool get isAction => type == .draw2 || type == .reverse || type == .skip;
 
   @override
   bool operator ==(Object other) {
@@ -172,6 +177,7 @@ final class UnoDeck{
     topCard.decidedColor = color;
   }
 
+  UnoColor? get color => topCard.decidedColor ?? topCard.color;
   UnoColor? get decidedColor => topCard.decidedColor;
 }
 
@@ -185,43 +191,49 @@ final class UnoGame({
 
   @override
   Future<void> onGameStart(GameContext context) async {
-    final deck = UnoDeck.generate((players.length / 10).ceil());
+    final deck = UnoDeck.generate();
 
     deck.onShuffle((newDeck) async {
       await tryMessageAllPlayers((_) => .new(
         embeds: [
           .new(
-            color: Colors.purple,
+            color: systemColor,
             description: newDeck ? "A new deck was added to the cards." : "The discard pile was shuffled.",
           ),
         ],
       ));
     });
 
-    final hands = {
-      for (final player in players) player: [
-        ...deck.drawMany(7),
-      ],
-    };
-
     bool direction = true; // true = forward
-    int toDraw = 0;
     int index = Random().nextInt(players.length);
+
+    int toDraw = 0;
+    int toSkip = 0;
 
     await tryMessageAllPlayers((_) => .new(
       embeds: [
         .new(
-          color: Colors.purple,
+          color: alertColor,
+          description: "# Uno!",
+        ),
+        .new(
+          color: systemColor,
           description: "The starting card is a **${deck.topCard}**",
         ),
         .new(
-          color: Colors.purple,
+          color: systemColor,
           description: "*${players[index].name}* will start the game.",
         ),
       ],
     ));
 
     if (shouldHalt) return;
+
+    final hands = {
+      for (final player in players) player: [
+        ...deck.drawMany(7),
+      ],
+    };
 
     int nextIndex(int i) {
       if (direction) {
@@ -258,7 +270,32 @@ final class UnoGame({
       UnoCard? toPlay;
       bool draw = false;
 
-      if (toDraw > 0) {
+      if (toSkip > 0) {
+        if (player is GameRealPlayer) {
+          await tryMessagePlayer(player, .new(
+            embeds: [
+              .new(
+                color: alertColor,
+                description: "**You were skipped!**",
+              ),
+            ],
+          ));
+        }
+
+        await tryMessageAllPlayers(
+          (_) => .new(
+            embeds: [
+              .new(
+                color: alertColor,
+                description: "*${player.name}* was skipped!",
+              ),
+            ],
+          ),
+          except: [player],
+        );
+
+        toSkip--;
+      } else if (toDraw > 0) {
         final canPlay = hand.where((x) {
           if (deck.topCard.type == .wildDraw4) return x.type == .wildDraw4;
           return x.isDraw;
@@ -272,7 +309,7 @@ final class UnoGame({
             await tryMessagePlayer(player, .new(
               embeds: [
                 .new(
-                  color: Colors.red,
+                  color: alertColor,
                   description: "**You have to draw $toDraw cards.**\nYou now have **${hand.length}** cards.\n\nThe cards you drew: ${cards.join(", ")}",
                 ),
               ],
@@ -283,8 +320,8 @@ final class UnoGame({
             (_) => .new(
               embeds: [
                 .new(
-                  color: Colors.red,
-                  description: "*${player.name}* has to draw **$toDraw** cards!\nThey now have **${hand.length}** cards.",
+                  color: alertColor,
+                  description: "*${player.name}* has to draw **$toDraw** cards!",
                 ),
               ],
             ),
@@ -303,7 +340,7 @@ final class UnoGame({
             final m = await tryMessagePlayer(player, .new(
               embeds: [
                 .new(
-                  color: Colors.red,
+                  color: deck.color?.discordColor ?? wildColor,
                   description: "**Current card**: **${deck.topCard}**\n**Cards you will have to draw**: **$toDraw**\n\n**Your hand**: ${hand.join(", ")}\n\nStacking is enabled! This means that because you have draw cards you could play on this ${deck.topCard}, you can add 2 or 4 cards to however many the next person will have to draw!",
                 ),
               ],
@@ -388,8 +425,8 @@ final class UnoGame({
             await tryMessagePlayer(player, .new(
               embeds: [
                 .new(
-                  color: Colors.red,
-                  description: "**Current card**: **${deck.topCard}**\n**Your hand**: ${hand.join(", ")}\nYou can't play anything! You'll have to draw.",
+                  color: deck.color?.discordColor ?? wildColor,
+                  description: "**Current card**: **${deck.topCard}**\n**Your hand**: ${hand.join(", ")}\n\nYou can't play anything! You'll have to draw.",
                 ),
               ],
             ));
@@ -403,7 +440,7 @@ final class UnoGame({
             final m = await tryMessagePlayer(player, .new(
               embeds: [
                 .new(
-                  color: Colors.green,
+                  color: deck.color?.discordColor ?? wildColor,
                   description: "**Current card**: **${deck.topCard}**\n**Your hand**: ${hand.join(", ")}",
                 ),
               ],
@@ -475,7 +512,10 @@ final class UnoGame({
             subscription.cancel();
             if (shouldHalt) return;
           } else {
-            toPlay = canPlay.random();
+            final actionCards = canPlay.where((x) => x.isAction);
+            final numberCards = canPlay.where((x) => x.isNumber);
+
+            toPlay = actionCards.nullIfEmpty?.random() ?? numberCards.nullIfEmpty?.random() ?? canPlay.random();
           }
         }
       }
@@ -488,7 +528,7 @@ final class UnoGame({
           (_) => .new(
             embeds: [
               .new(
-                color: Colors.blue,
+                color: alertColor,
                 description: "*${player.name}* will draw a card.",
               ),
             ],
@@ -500,7 +540,7 @@ final class UnoGame({
           await tryMessagePlayer(player, .new(
             embeds: [
               .new(
-                color: Colors.blue,
+                color: alertColor,
                 description: "You will draw a card...",
               ),
             ],
@@ -516,7 +556,7 @@ final class UnoGame({
             final m = await tryMessagePlayer(player, .new(
               embeds: [
                 .new(
-                  color: Colors.green,
+                  color: alertColor,
                   description: "**You drew a $card!**\nDo you want to play it?",
                 ),
               ],
@@ -582,7 +622,7 @@ final class UnoGame({
             await tryMessagePlayer(player, .new(
               embeds: [
                 .new(
-                  color: Colors.blue,
+                  color: alertColor,
                   description: "**You drew a $card.**",
                 ),
               ],
@@ -609,15 +649,14 @@ final class UnoGame({
 
         final card = toPlay!;
         deck.play(card);
-        int toMoveTurns = 1;
         if (shouldHalt) return;
 
         if (player is GameRealPlayer) {
           await tryMessagePlayer(player, .new(
             embeds: [
               .new(
-                color: Colors.green,
-                description: "You played a **$card**.\nYou now have **${hand.length}** card${hand.length == 1 ? "" : "s"}.",
+                color: deck.color?.discordColor ?? wildColor,
+                description: "You played a **$card**!\nYou now have **${hand.length}** card${hand.length == 1 ? "" : "s"}.",
               ),
             ],
           ));
@@ -626,11 +665,46 @@ final class UnoGame({
         await tryMessageAllPlayers((_) => .new(
           embeds: [
             .new(
-              color: Colors.blue,
-              description: "*${player.name}* played a **$card**.\nThey now have **${hand.length}** card${hand.length == 1 ? "" : "s"}.",
+              color: deck.color?.discordColor ?? wildColor,
+              description: "*${player.name}* played a **$card**!\nThey now have **${hand.length}** card${hand.length == 1 ? "" : "s"}.",
             ),
           ],
         ), except: [player]);
+
+        if (shouldHalt) return;
+
+        if (hand.length == 1) {
+          await tryMessageAllPlayers((_) => .new(
+            embeds: [
+              .new(
+                color: systemColor,
+                description: "***${player.name}* calls uno!**",
+              ),
+            ],
+          ));
+        } else if (hand.isEmpty) {
+          if (player is GameRealPlayer) {
+            await tryMessagePlayer(player, .new(
+              embeds: [
+                .new(
+                  color: systemColor,
+                  description: "# You are out of cards and won the game!",
+                ),
+              ],
+            ));
+          }
+
+          await tryMessageAllPlayers((_) => .new(
+            embeds: [
+              .new(
+                color: systemColor,
+                description: "# *${player.name}* is out of cards and wins the game!",
+              ),
+            ],
+          ), except: [player]);
+
+          break;
+        }
 
         if (shouldHalt) return;
 
@@ -639,12 +713,12 @@ final class UnoGame({
         }
 
         if (card.type == .skip) {
-          toMoveTurns = 2;
+          toSkip++;
         }
 
         if (card.type == .reverse) {
           if (players.length == 2) {
-            toMoveTurns = 2;
+            toSkip++;
           } else {
             direction = !direction;
           }
@@ -658,15 +732,15 @@ final class UnoGame({
             final m = await tryMessagePlayer(player, .new(
               embeds: [
                 .new(
-                  color: Colors.green,
-                  description: "Which color would you like to use for your wild?",
+                  color: wildColor,
+                  description: "Which color would you like to select for your wild?",
                 ),
               ],
               components: [
                 ActionRowBuilder(components: UnoDeck.colors.mapToList((color) {
                   return ButtonBuilder.primary(
                     customId: "$tag${color.index}",
-                    label: "${color.pretty} (x${hand.where((x) => x.color == color)})",
+                    label: "${color.pretty} (x${hand.where((x) => x.color == color).length})",
                     emoji: context.client.getTextEmoji(color.emoji),
                   );
                 })),
@@ -760,47 +834,14 @@ final class UnoGame({
           ), except: [player]);
         }
 
-        if (hand.length == 1) {
-          await tryMessageAllPlayers((_) => .new(
-            embeds: [
-              .new(
-                color: Colors.purple,
-                description: "***${player.name}* calls uno!**",
-              ),
-            ],
-          ));
-        } else if (hand.isEmpty) {
-          if (player is GameRealPlayer) {
-            await tryMessagePlayer(player, .new(
-              embeds: [
-                .new(
-                  color: Colors.purple,
-                  description: "# You are out of cards and won the game!",
-                ),
-              ],
-            ));
-          }
-
-          await tryMessageAllPlayers((_) => .new(
-            embeds: [
-              .new(
-                color: Colors.purple,
-                description: "# *${player.name}* is out of cards and wins the game!",
-              ),
-            ],
-          ), except: [player]);
-
-          break;
-        }
-
         if (shouldHalt) return;
-        moveIndex(toMoveTurns);
+        moveIndex();
       } else {
         if (player is GameRealPlayer) {
           await tryMessagePlayer(player, .new(
             embeds: [
               .new(
-                color: Colors.orange,
+                color: deck.color?.discordColor ?? wildColor,
                 description: "You passed. You have **${hand.length}** card${hand.length == 1 ? "" : "s"}.",
               ),
             ],
@@ -810,7 +851,7 @@ final class UnoGame({
         await tryMessageAllPlayers((_) => .new(
           embeds: [
             .new(
-              color: Colors.blue,
+              color: deck.color?.discordColor ?? wildColor,
               description: "*${player.name}* passed. They have **${hand.length}** card${hand.length == 1 ? "" : "s"}.",
             ),
           ],
@@ -836,7 +877,7 @@ final class UnoGame({
       (x) => .new(
         embeds: [
           .new(
-            color: Colors.purple,
+            color: systemColor,
             description: "*${player.name}* left the game.",
           ),
         ],
@@ -848,7 +889,7 @@ final class UnoGame({
       await player.channel.sendMessage(.new(
         embeds: [
           .new(
-            color: Colors.red,
+            color: alertColor,
             description: error.personalMessage,
           ),
         ],
