@@ -63,9 +63,9 @@ final class GamesCommand extends TopLevelParentCommand {
   @Subcommand("uno", "Uno!")
   void uno(
     DiscordContext context,
-    @BoolOption("stacking", "Allow stacking draw 2's on draw 2's and draw 4's on draw 4's and draw 2's.") bool? stacking,
+    @BoolOption("stacking", "Allow stacking draw 2's on draw 2's and draw 4's on draw 4's and draw 2's. Defaults to true.") bool? stacking,
     @BoolOption("private", "Whether this game should not be shown in autocomplete.") bool? private,
   ) async {
-    MultiplayerGameManager(bot: context.bot, game: UnoGame(stacking: stacking ?? false), private: private ?? false).create(context);
+    MultiplayerGameManager(bot: context.bot, game: UnoGame(stacking: stacking ?? true), private: private ?? false).create(context);
   }
 }

@@ -19,16 +19,17 @@ enum UnoCardType {
 }
 
 enum UnoColor {
-  red("red", Colors.red),
-  yellow("yellow", Colors.yellow),
-  green("green", Colors.green),
-  blue("blue", Colors.blue),
+  red("red", "🟥", Colors.red),
+  yellow("yellow", "🟨", Colors.gold),
+  green("green", "🟩", Colors.green),
+  blue("blue", "🟦", Colors.blue),
   ;
 
   final String pretty;
   final DiscordColor discordColor;
+  final String emoji;
 
-  const new(this.pretty, this.discordColor);
+  const new(this.pretty, this.emoji, this.discordColor);
 }
 
 final class UnoCard({
@@ -37,7 +38,10 @@ final class UnoCard({
   final UnoColor? color,
 }) {
   UnoColor? decidedColor;
+
   bool get isWild => type == .wild || type == .wildDraw4;
+  bool get isDraw => type == .draw2 || type == .wildDraw4;
+  bool get isAction => type == .draw2 || type == .reverse || type == .skip;
 
   @override
   bool operator ==(Object other) {
@@ -52,6 +56,7 @@ final class UnoCard({
     if (number != null && other.number == number) return true;
     if (color != null && other.color == color) return true;
     if (other.isWild && color == other.decidedColor) return true;
+    if (isAction && other.type == type) return true;
     return false;
   }
 
@@ -171,7 +176,7 @@ final class UnoDeck{
 }
 
 final class UnoGame({
-  required bool stacking,
+  required final bool stacking,
 }) extends MultiplayerGame {
   @override
   MultiplayerGameInfo get info => .new(id: "uno", name: "Uno", description: "Classic Uno!", minPlayers: 2, maxPlayers: 30);
@@ -194,10 +199,13 @@ final class UnoGame({
     });
 
     final hands = {
-      for (final player in players) player: deck.drawMany(7),
+      for (final player in players) player: [
+        ...deck.drawMany(7),
+      ],
     };
 
     bool direction = true; // true = forward
+    int toDraw = 0;
     int index = Random().nextInt(players.length);
 
     await tryMessageAllPlayers((_) => .new(
@@ -247,105 +255,228 @@ final class UnoGame({
         return (a.number ?? 10).compareTo(b.number ?? 10);
       });
 
-      final canPlay = hand.where((x) => x.canBePlayedOn(deck.topCard)).toSet();
       UnoCard? toPlay;
       bool draw = false;
 
-      if (canPlay.isEmpty) {
-        draw = true;
+      if (toDraw > 0) {
+        final canPlay = hand.where((x) {
+          if (deck.topCard.type == .wildDraw4) return x.type == .wildDraw4;
+          return x.isDraw;
+        }).toSet();
 
-        if (player is GameRealPlayer) {
-          await tryMessagePlayer(player, .new(
-            embeds: [
-              .new(
-                color: Colors.red,
-                description: "**Current card**: **${deck.topCard}**\n**Your hand**: ${hand.join(", ")}\nYou can't play anything! You'll have to draw.",
-              ),
-            ],
-          ));
-        }
+        Future<void> draw() async {
+          final cards = deck.drawMany(toDraw);
+          hand.addAll(cards);
 
-        if (shouldHalt) return;
-      } else {
-        if (player is GameRealPlayer) {
-          final tag = "unohand${Random().nextInt(1000000)}";
-
-          final m = await tryMessagePlayer(player, .new(
-            embeds: [
-              .new(
-                color: Colors.green,
-                description: "**Current card**: **${deck.topCard}**\n**Your hand**: ${hand.join(", ")}",
-              ),
-            ],
-            components: [
-              for (final cards in canPlay.slices(5)) ActionRowBuilder(
-                components: cards.mapToList((card) {
-                  final count = hand.where((x) => x == card).length;
-
-                  return ButtonBuilder(customId: tag + card.serialize(), label: [
-                    card,
-                    if (count > 2) "(x$count)",
-                  ].join(" "), style: switch (card.type) {
-                    .wild || .wildDraw4 => .danger,
-                    .skip || .reverse || .draw2 => .success,
-                    _ => .primary,
-                  });
-                }),
-              ),
-              ActionRowBuilder(components: [
-                ButtonBuilder.secondary(customId: "${tag}draw", label: "Draw"),
-              ]),
-            ],
-          ));
-
-          if (m == null) continue;
-          if (shouldHalt) return;
-
-          final subscription = onPlayerLeaveUnexpectedStream.stream.listen((x) {
-            if (x.$1 != player) return;
-            Logger.print("Uno", "Cleaning up on operation ${waiting.runtimeType} for player ${x.$1.name} (${x.$1.id})...");
-            waiting?.cancel();
-          });
-
-          final completer = Completer<void>();
-
-          final click = context.client.onMessageComponentInteraction.where((e) {
-            final i = e.interaction;
-
-            return i.channelId == player.channel.id && (i.user?.id ?? i.member?.id) == player.user.id && i.data.customId.startsWith(tag);
-          }).listen(null);
-
-          click.onData((x) async {
-            if (completer.isCompleted) return;
-            final id = x.interaction.data.customId.replaceFirst(tag, "");
-
-            if (id == "draw") {
-              draw = true;
-            } else {
-              toPlay = UnoCard.deserialize(id);
-            }
-
-            completer.complete();
-
-            await tryCatchA(() async {
-              await x.interaction.respond(
-                MessageUpdateBuilder(components: []),
-                updateMessage: true,
-              );
-            });
-          });
-
-          try {
-            waiting = .fromFuture(completer.future);
-            await waiting?.valueOrCancellation().timeout(.new(minutes: 3));
-          } on TimeoutException catch (_) {} finally {
-            await click.cancel();
+          if (player is GameRealPlayer) {
+            await tryMessagePlayer(player, .new(
+              embeds: [
+                .new(
+                  color: Colors.red,
+                  description: "**You have to draw $toDraw cards.**\nYou now have **${hand.length}** cards.\n\nThe cards you drew: ${cards.join(", ")}",
+                ),
+              ],
+            ));
           }
 
-          subscription.cancel();
+          await tryMessageAllPlayers(
+            (_) => .new(
+              embeds: [
+                .new(
+                  color: Colors.red,
+                  description: "*${player.name}* has to draw **$toDraw** cards!\nThey now have **${hand.length}** cards.",
+                ),
+              ],
+            ),
+            except: [player],
+          );
+
+          toDraw = 0;
+        }
+
+        if (!stacking || canPlay.isEmpty) {
+          await draw();
+        } else {
+          if (player is GameRealPlayer) {
+            final tag = "unodraw$toDraw${Random().nextInt(1000000)}";
+
+            final m = await tryMessagePlayer(player, .new(
+              embeds: [
+                .new(
+                  color: Colors.red,
+                  description: "**Current card**: **${deck.topCard}**\n**Cards you will have to draw**: **$toDraw**\n\n**Your hand**: ${hand.join(", ")}\n\nStacking is enabled! This means that because you have draw cards you could play on this ${deck.topCard}, you can add 2 or 4 cards to however many the next person will have to draw!",
+                ),
+              ],
+              components: [
+                for (final cards in canPlay.slices(5)) ActionRowBuilder(
+                  components: cards.mapToList((card) {
+                    final count = hand.where((x) => x == card).length;
+
+                    return ButtonBuilder(customId: tag + card.serialize(), label: [
+                      card,
+                      if (count > 2) "(x$count)",
+                    ].join(" "), style: switch (card.type) {
+                      .wildDraw4 => .danger,
+                      .draw2 => .primary,
+                      _ => .primary,
+                    });
+                  }),
+                ),
+                ActionRowBuilder(components: [
+                  ButtonBuilder.secondary(customId: "${tag}draw", label: "Draw $toDraw"),
+                ]),
+              ],
+            ));
+
+            if (m == null) continue;
+            if (shouldHalt) return;
+
+            final subscription = onPlayerLeaveUnexpectedStream.stream.listen((x) {
+              if (x.$1 != player) return;
+              Logger.print("Uno", "Cleaning up on operation ${waiting.runtimeType} for player ${x.$1.name} (${x.$1.id})...");
+              waiting?.cancel();
+            });
+
+            final completer = Completer<void>();
+
+            final click = context.client.onMessageComponentInteraction.where((e) {
+              final i = e.interaction;
+
+              return i.channelId == player.channel.id && (i.user?.id ?? i.member?.id) == player.user.id && i.data.customId.startsWith(tag);
+            }).listen(null);
+
+            click.onData((x) async {
+              if (completer.isCompleted) return;
+              final id = x.interaction.data.customId.replaceFirst(tag, "");
+
+              if (id == "draw") {
+                await draw();
+              } else {
+                toPlay = UnoCard.deserialize(id);
+              }
+
+              completer.complete();
+
+              await tryCatchA(() async {
+                await x.interaction.respond(
+                  MessageUpdateBuilder(components: []),
+                  updateMessage: true,
+                );
+              });
+            });
+
+            try {
+              waiting = .fromFuture(completer.future);
+              await waiting?.valueOrCancellation().timeout(.new(minutes: 3));
+            } on TimeoutException catch (_) {} finally {
+              await click.cancel();
+            }
+
+            subscription.cancel();
+            if (shouldHalt) return;
+          } else {
+            toPlay = canPlay.firstWhereOrNull((x) => x.type == .draw2) ?? canPlay.random();
+          }
+        }
+      } else {
+        final canPlay = hand.where((x) => x.canBePlayedOn(deck.topCard)).toSet();
+
+        if (canPlay.isEmpty) {
+          draw = true;
+
+          if (player is GameRealPlayer) {
+            await tryMessagePlayer(player, .new(
+              embeds: [
+                .new(
+                  color: Colors.red,
+                  description: "**Current card**: **${deck.topCard}**\n**Your hand**: ${hand.join(", ")}\nYou can't play anything! You'll have to draw.",
+                ),
+              ],
+            ));
+          }
+
           if (shouldHalt) return;
         } else {
-          toPlay = canPlay.random();
+          if (player is GameRealPlayer) {
+            final tag = "unohand${Random().nextInt(1000000)}";
+
+            final m = await tryMessagePlayer(player, .new(
+              embeds: [
+                .new(
+                  color: Colors.green,
+                  description: "**Current card**: **${deck.topCard}**\n**Your hand**: ${hand.join(", ")}",
+                ),
+              ],
+              components: [
+                for (final cards in canPlay.slices(5)) ActionRowBuilder(
+                  components: cards.mapToList((card) {
+                    final count = hand.where((x) => x == card).length;
+
+                    return ButtonBuilder(customId: tag + card.serialize(), label: [
+                      card,
+                      if (count > 2) "(x$count)",
+                    ].join(" "), style: switch (card.type) {
+                      .wild || .wildDraw4 => .danger,
+                      .skip || .reverse || .draw2 => .success,
+                      _ => .primary,
+                    });
+                  }),
+                ),
+                ActionRowBuilder(components: [
+                  ButtonBuilder.secondary(customId: "${tag}draw", label: "Draw"),
+                ]),
+              ],
+            ));
+
+            if (m == null) continue;
+            if (shouldHalt) return;
+
+            final subscription = onPlayerLeaveUnexpectedStream.stream.listen((x) {
+              if (x.$1 != player) return;
+              Logger.print("Uno", "Cleaning up on operation ${waiting.runtimeType} for player ${x.$1.name} (${x.$1.id})...");
+              waiting?.cancel();
+            });
+
+            final completer = Completer<void>();
+
+            final click = context.client.onMessageComponentInteraction.where((e) {
+              final i = e.interaction;
+
+              return i.channelId == player.channel.id && (i.user?.id ?? i.member?.id) == player.user.id && i.data.customId.startsWith(tag);
+            }).listen(null);
+
+            click.onData((x) async {
+              if (completer.isCompleted) return;
+              final id = x.interaction.data.customId.replaceFirst(tag, "");
+
+              if (id == "draw") {
+                draw = true;
+              } else {
+                toPlay = UnoCard.deserialize(id);
+              }
+
+              completer.complete();
+
+              await tryCatchA(() async {
+                await x.interaction.respond(
+                  MessageUpdateBuilder(components: []),
+                  updateMessage: true,
+                );
+              });
+            });
+
+            try {
+              waiting = .fromFuture(completer.future);
+              await waiting?.valueOrCancellation().timeout(.new(minutes: 3));
+            } on TimeoutException catch (_) {} finally {
+              await click.cancel();
+            }
+
+            subscription.cancel();
+            if (shouldHalt) return;
+          } else {
+            toPlay = canPlay.random();
+          }
         }
       }
 
@@ -486,7 +617,7 @@ final class UnoGame({
             embeds: [
               .new(
                 color: Colors.green,
-                description: "You played a **$card**.",
+                description: "You played a **$card**.\nYou now have **${hand.length}** card${hand.length == 1 ? "" : "s"}.",
               ),
             ],
           ));
@@ -496,7 +627,7 @@ final class UnoGame({
           embeds: [
             .new(
               color: Colors.blue,
-              description: "*${player.name}* played a **$card**.",
+              description: "*${player.name}* played a **$card**.\nThey now have **${hand.length}** card${hand.length == 1 ? "" : "s"}.",
             ),
           ],
         ), except: [player]);
@@ -504,35 +635,7 @@ final class UnoGame({
         if (shouldHalt) return;
 
         if (card.type == .draw2 || card.type == .wildDraw4) {
-          final target = players[nextIndex(index)];
-          final toDraw = card.type == .wildDraw4 ? 4 : 2;
-          final cards = deck.drawMany(toDraw);
-
-          if (target is GameRealPlayer) {
-            await tryMessagePlayer(target, .new(
-              embeds: [
-                .new(
-                  color: Colors.red,
-                  description: "**You had to draw $toDraw cards!**\n${cards.join(", ")}\nYour turn will be skipped.",
-                ),
-              ],
-            ));
-          }
-
-          await tryMessageAllPlayers(
-            (_) => .new(
-              embeds: [
-                .new(
-                  color: Colors.red,
-                  description: "*${target.name}* had to draw **$toDraw** cards!",
-                ),
-              ],
-            ),
-            except: [target],
-          );
-
-          hands[target]!.addAll(cards);
-          toMoveTurns = 2;
+          toDraw += card.type == .wildDraw4 ? 4 : 2;
         }
 
         if (card.type == .skip) {
@@ -561,7 +664,11 @@ final class UnoGame({
               ],
               components: [
                 ActionRowBuilder(components: UnoDeck.colors.mapToList((color) {
-                  return ButtonBuilder.primary(customId: "$tag${color.index}", label: color.pretty);
+                  return ButtonBuilder.primary(
+                    customId: "$tag${color.index}",
+                    label: "${color.pretty} (x${hand.where((x) => x.color == color)})",
+                    emoji: context.client.getTextEmoji(color.emoji),
+                  );
                 })),
               ],
             ));
@@ -650,7 +757,40 @@ final class UnoGame({
                 description: "*${player.name}* switched the color to **${color.pretty}**.",
               ),
             ],
+          ), except: [player]);
+        }
+
+        if (hand.length == 1) {
+          await tryMessageAllPlayers((_) => .new(
+            embeds: [
+              .new(
+                color: Colors.purple,
+                description: "***${player.name}* calls uno!**",
+              ),
+            ],
           ));
+        } else if (hand.isEmpty) {
+          if (player is GameRealPlayer) {
+            await tryMessagePlayer(player, .new(
+              embeds: [
+                .new(
+                  color: Colors.purple,
+                  description: "# You are out of cards and won the game!",
+                ),
+              ],
+            ));
+          }
+
+          await tryMessageAllPlayers((_) => .new(
+            embeds: [
+              .new(
+                color: Colors.purple,
+                description: "# *${player.name}* is out of cards and wins the game!",
+              ),
+            ],
+          ), except: [player]);
+
+          break;
         }
 
         if (shouldHalt) return;
@@ -661,7 +801,7 @@ final class UnoGame({
             embeds: [
               .new(
                 color: Colors.orange,
-                description: "You passed.",
+                description: "You passed. You have **${hand.length}** card${hand.length == 1 ? "" : "s"}.",
               ),
             ],
           ));
@@ -671,7 +811,7 @@ final class UnoGame({
           embeds: [
             .new(
               color: Colors.blue,
-              description: "*${player.name}* passed.",
+              description: "*${player.name}* passed. They have **${hand.length}** card${hand.length == 1 ? "" : "s"}.",
             ),
           ],
         ), except: [player]);
@@ -683,6 +823,8 @@ final class UnoGame({
       await Future.delayed(.new(seconds: 2));
       if (shouldHalt) return;
     }
+
+    gameEnded();
   }
 
   @override

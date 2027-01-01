@@ -251,7 +251,7 @@ extension on GamesCommand {
               return CommandOptionBuilder(
                 type: .new(5),
                 name: "stacking",
-                description: "Allow stacking draw 2's on draw 2's and draw 4's on draw 4's and draw 2's.",
+                description: "Allow stacking draw 2's on draw 2's and draw 4's on draw 4's and draw 2's. Defaults to true.",
                 isRequired: false,
                 choices: null,
                 hasAutocomplete: false,
@@ -291,7 +291,7 @@ extension on GamesCommand {
                 return CommandOptionBuilder(
                   type: .new(5),
                   name: "stacking",
-                  description: "Allow stacking draw 2's on draw 2's and draw 4's on draw 4's and draw 2's.",
+                  description: "Allow stacking draw 2's on draw 2's and draw 4's on draw 4's and draw 2's. Defaults to true.",
                   isRequired: false,
                   choices: null,
                   hasAutocomplete: false,
